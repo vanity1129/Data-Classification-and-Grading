@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 大文件目录（不提交）
+提取文本/
+测试用例/
+
+# 测试结果目录（不提交）
+classification_results/
+results_industry_qwen_*
+
+# 临时文件
+*.tmp
+*.log
+*.bak
+*.bak2
+
+# 系统文件
+.DS_Store
+Thumbs.db

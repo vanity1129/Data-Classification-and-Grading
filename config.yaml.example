@@ -1,0 +1,16 @@
+# 模型配置模板
+# 复制此文件为 config.yaml 并根据需要选择一个模型配置
+
+# ===== 服务器1: Secllm =====
+# 适合：金融领域专业分类
+# api_url: "http://10.5.225.21:18089/v1/chat/completions"
+# api_key: "sk-AWpBSMUyNSx9yRcKUl6eVw"
+# model: "secllm-v3.5-lite"
+# max_tokens: 4096
+
+# ===== 服务器2: Qwen =====
+# 适合：通用文本处理
+api_url: "http://10.24.12.131:8000/v1/chat/completions"
+api_key: ""
+model: "Qwen3.5-4B"
+max_tokens: 512
