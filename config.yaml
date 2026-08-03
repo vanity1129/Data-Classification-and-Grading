@@ -4,10 +4,10 @@
 #   2. Qwen3.5-4B (服务器: 10.24.12.131:8000)
 
 # ===== 当前使用的模型 =====
-# api_url: "http://10.24.12.131:8000/v1/chat/completions"
-# api_key: ""
-# model: "Qwen3.5-4B"
-# max_tokens: 4096
+api_url: "http://10.24.12.131:8002/v1/chat/completions"
+api_key: ""
+model: "Qwen3.5-4B"
+max_tokens: 4096
 
 
 # api_url: "http://10.24.12.131:8000/v1/chat/completions"
@@ -15,10 +15,10 @@
 # model: "Qwen3.5-0.8B"
 # max_tokens: 4096
 
-api_url: "http://10.24.12.131:8002/v1/chat/completions"
-api_key: ""
-model: "MiniCPM5-1B"
-max_tokens: 4096
+# api_url: "http://10.24.12.131:8002/v1/chat/completions"
+# api_key: ""
+# model: "MiniCPM5-1B"
+# max_tokens: 4096
 
 # ===== 备用模型配置（通过注释切换）=====
 # -- Secllm 模型 --
