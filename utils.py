@@ -42,6 +42,37 @@ def extract_keywords(text: str, top_n: int = 20) -> List[str]:
     return keywords
 
 
+def extract_keywords_lda(text: str, lda_manager, top_n: int = 20, top_k_topics: int = 3) -> List[str]:
+    """
+    基于LDA主题模型提取关键词
+    
+    Args:
+        text: 文档文本
+        lda_manager: LDAManager实例
+        top_n: 返回关键词数量
+        top_k_topics: 选择前K个主题
+        
+    Returns:
+        关键词列表
+        
+    Examples:
+        >>> from lda_manager import LDAManager
+        >>> manager = LDAManager('models/industry_lda.model')
+        >>> keywords = extract_keywords_lda(text, manager, top_n=20)
+    """
+    if lda_manager is None:
+        # 如果未提供lda_manager，降级使用高频词方法
+        return extract_keywords(text, top_n)
+    
+    try:
+        return lda_manager.extract_keywords(text, top_n=top_n, top_k_topics=top_k_topics)
+    except Exception as e:
+        # 如果LDA提取失败，降级使用高频词方法
+        import logging
+        logging.warning(f"LDA关键词提取失败，使用高频词方法: {e}")
+        return extract_keywords(text, top_n)
+
+
 def extract_financial_terms(text: str) -> List[str]:
     """【已废弃】提取金融专业术语"""
     found_terms = []
