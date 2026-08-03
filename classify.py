@@ -83,7 +83,8 @@ def load_document_text(doc_path: str) -> tuple:
 
 
 def process_single_document(doc_path: Path, args, engine: ClassificationEngine, 
-                           outline: str) -> dict:
+                           outline: str, use_lda: bool = False, 
+                           lda_model_path: str = None) -> dict:
     """处理单个文档"""
     file_name, doc_text = load_document_text(str(doc_path))
     
@@ -385,7 +386,7 @@ def main():
     input_path = Path(args.input)
     
     if input_path.is_file():
-        results = [process_single_document(input_path, args, engine, outline)]
+        results = [process_single_document(input_path, args, engine, outline, use_lda, lda_model_path)]
         if results[0]["success"]:
             save_result(results[0], args.output)
     
@@ -396,7 +397,7 @@ def main():
         print(f"\n找到 {len(txt_files)} 个文本文件")
         
         for txt_file in txt_files:
-            result = process_single_document(txt_file, args, engine, outline)
+            result = process_single_document(txt_file, args, engine, outline, use_lda, lda_model_path)
             results.append(result)
             
             if result["success"]:
