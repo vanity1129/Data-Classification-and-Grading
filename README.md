@@ -184,6 +184,45 @@ python3 classify.py [INPUT] [OPTIONS]
   --outline-json FILE         结构化大纲JSON文件（默认：outline_structured.json）
 ```
 
+### 关键词提取参数
+
+```bash
+  --keyword-method METHOD     关键词提取方法（freq 或 lda）
+                              freq: 高频词统计（默认，推荐）
+                              lda: LDA主题模型（需先训练模型）
+  --lda-model PATH            LDA模型路径（仅lda方法，默认：models/industry_lda.model）
+  --top-k-topics N            选择前K个主题（仅lda方法，默认：3）
+```
+
+**使用示例**：
+```bash
+# 使用高频词方法（推荐）
+python3 classify.py extracted_texts/ \
+  --method key-extraction \
+  --use-matching \
+  --keyword-method freq
+
+# 使用LDA主题模型方法
+python3 classify.py extracted_texts/ \
+  --method key-extraction \
+  --use-matching \
+  --keyword-method lda \
+  --lda-model models/industry_lda.model \
+  --top-k-topics 3
+```
+
+**方法对比**：
+- **freq（高频词）**：准确率更高（9.52%），无需额外依赖，适合小模型
+- **lda（主题模型）**：语义相关性强，但准确率较低（6.25%），需gensim依赖
+
+**注意**：使用LDA方法前需先训练模型：
+```bash
+python3 train_lda_model.py \
+  --data-dir 提取文本/工业互联网行业/ \
+  --output models/industry_lda.model \
+  --optimize-k
+```
+
 ### 截断和关键信息提取参数
 
 ```bash
