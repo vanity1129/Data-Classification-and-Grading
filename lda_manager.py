@@ -225,7 +225,7 @@ class LDATrainer:
               num_topics: int = 25,
               passes: int = 10,
               save_model: bool = True,
-              model_name: str = 'industry_lda') -> Tuple[models.LdaModel, corpora.Dictionary, Dict]:
+              model_name: str = 'industry_lda') -> Tuple['models.LdaModel', 'corpora.Dictionary', Dict]:
         """
         训练LDA模型
         
