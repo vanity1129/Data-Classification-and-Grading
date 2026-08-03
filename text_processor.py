@@ -3,7 +3,8 @@ from typing import Dict, List
 from utils import (
     extract_document_title, extract_chapter_titles, get_text_summary,
     extract_keywords, extract_financial_terms, extract_entities,
-    extract_numbers_and_amounts, extract_table_titles, split_into_segments
+    extract_numbers_and_amounts, extract_table_titles, split_into_segments,
+    extract_industry_terms_dynamic
 )
 
 
@@ -47,8 +48,9 @@ class TruncateProcessor(TextProcessor):
 class KeyExtractionProcessor(TextProcessor):
     """方式2：关键信息提取"""
     
-    def __init__(self, max_chars: int = 15000):
+    def __init__(self, max_chars: int = 15000, outline_json_path: str = None):
         self.max_chars = max_chars
+        self.outline_json_path = outline_json_path
     
     def process(self, text: str) -> Dict:
         """提取关键信息"""
@@ -76,8 +78,14 @@ class KeyExtractionProcessor(TextProcessor):
         keywords = extract_keywords(text, top_n=20)
         info['keywords'] = keywords
         
-        financial_terms = extract_financial_terms(text)
-        info['financial_terms'] = financial_terms
+        # 动态提取行业术语（替代硬编码金融术语）
+        if self.outline_json_path:
+            industry_terms = extract_industry_terms_dynamic(text, self.outline_json_path)
+            info['industry_terms'] = industry_terms
+        # else:
+        #     # 【已废弃】金融术语提取（保留作为参考）
+        #     financial_terms = extract_financial_terms(text)
+        #     info['financial_terms'] = financial_terms
         
         entities = extract_entities(text)
         info['entities'] = entities
@@ -128,9 +136,13 @@ class KeyExtractionProcessor(TextProcessor):
             lines.append("\n【关键词】")
             lines.append('、'.join(info['keywords'][:20]))
         
-        if info.get('financial_terms'):
-            lines.append("\n\n【金融专业术语】")
-            lines.append('、'.join(info['financial_terms']))
+        if info.get('industry_terms'):
+            lines.append("\n\n【行业专业术语】")
+            lines.append('、'.join(info['industry_terms']))
+        # elif info.get('financial_terms'):
+        #     # 【已废弃】金融术语（保留作为参考）
+        #     lines.append("\n\n【金融专业术语】")
+        #     lines.append('、'.join(info['financial_terms']))
         
         if info.get('entities', {}).get('amounts'):
             lines.append("\n\n【关键金额】")
@@ -177,11 +189,17 @@ class KeyExtractionProcessor(TextProcessor):
                 parts.append(keywords_part)
                 current_length += len(keywords_part)
         
-        if info.get('financial_terms') and current_length < max_chars * 0.85:
-            terms_part = f"\n【金融术语】\n{'、'.join(info['financial_terms'])}\n"
+        if info.get('industry_terms') and current_length < max_chars * 0.85:
+            terms_part = f"\n【行业术语】\n{'、'.join(info['industry_terms'])}\n"
             if current_length + len(terms_part) <= max_chars:
                 parts.append(terms_part)
                 current_length += len(terms_part)
+        # elif info.get('financial_terms') and current_length < max_chars * 0.85:
+        #     # 【已废弃】金融术语（保留作为参考）
+        #     terms_part = f"\n【金融术语】\n{'、'.join(info['financial_terms'])}\n"
+        #     if current_length + len(terms_part) <= max_chars:
+        #         parts.append(terms_part)
+        #         current_length += len(terms_part)
         
         if info.get('entities', {}).get('amounts') and current_length < max_chars * 0.9:
             amounts_part = "\n【关键金额】\n" + '\n'.join([f"  - {a}" for a in info['entities']['amounts'][:5]]) + "\n"

@@ -21,6 +21,14 @@ build/
 # 测试结果目录（不提交）
 classification_results/
 results_industry_qwen_*
+results_industry_minicpm5_1b_*
+
+# 行业术语缓存（不提交）
+industry_terms/
+
+# 实验总结文档（不提交）
+*_summary.md
+experiment_summary.md
 
 # 临时文件
 *.tmp

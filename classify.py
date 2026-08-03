@@ -114,7 +114,10 @@ def process_single_document(doc_path: Path, args, engine: ClassificationEngine,
         )
     
     elif args.method == 'key-extraction':
-        processor = KeyExtractionProcessor(max_chars=args.max_chars)
+        processor = KeyExtractionProcessor(
+            max_chars=args.max_chars,
+            outline_json_path=args.outline_json
+        )
         print(f"  处理方式: 关键信息提取（最大{args.max_chars}字符）")
         
         processed = processor.process(doc_text)

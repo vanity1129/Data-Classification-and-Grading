@@ -4,6 +4,9 @@ import time
 from collections import Counter
 from typing import Dict, List, Tuple
 
+# 导入行业术语管理器
+from industry_terms_manager import extract_industry_terms
+
 
 FINANCIAL_TERMS = {
     '保险', '承保', '赔付', '理赔', '保单', '保费', '投保', '被保险人', '保险人',
@@ -40,7 +43,7 @@ def extract_keywords(text: str, top_n: int = 20) -> List[str]:
 
 
 def extract_financial_terms(text: str) -> List[str]:
-    """提取金融专业术语"""
+    """【已废弃】提取金融专业术语"""
     found_terms = []
     
     for term in FINANCIAL_TERMS:
@@ -50,6 +53,24 @@ def extract_financial_terms(text: str) -> List[str]:
     found_terms = list(set(found_terms))
     
     return found_terms[:15]
+
+
+def extract_industry_terms_dynamic(text: str, outline_json_path: str) -> List[str]:
+    """
+    从文本中动态提取行业术语
+    
+    Args:
+        text: 文档文本
+        outline_json_path: 大纲JSON路径
+        
+    Returns:
+        匹配的行业术语列表
+        
+    Examples:
+        工业互联网行业：提取"生产计划"、"质量管理"、"供应链"等术语
+        金融行业：提取"贷款"、"存款"、"理财"等术语
+    """
+    return extract_industry_terms(text, outline_json_path)
 
 
 def extract_entities(text: str) -> Dict[str, List[str]]:
