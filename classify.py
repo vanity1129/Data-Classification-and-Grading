@@ -116,9 +116,15 @@ def process_single_document(doc_path: Path, args, engine: ClassificationEngine,
     elif args.method == 'key-extraction':
         processor = KeyExtractionProcessor(
             max_chars=args.max_chars,
-            outline_json_path=args.outline_json
+            outline_json_path=args.outline_json,
+            use_lda=use_lda,
+            lda_model_path=lda_model_path
         )
         print(f"  处理方式: 关键信息提取（最大{args.max_chars}字符）")
+        if use_lda:
+            print(f"  关键词提取: LDA主题模型（{lda_model_path}）")
+        else:
+            print(f"  关键词提取: 高频词统计")
         
         processed = processor.process(doc_text)
         processed_text = processed['text']
@@ -329,6 +335,12 @@ def main():
     api_key = args.api_key if args.api_key else config['api_key']
     model = args.model if args.model else config['model']
     max_tokens = args.max_tokens if args.max_tokens else config.get('max_tokens', 4096)
+    
+    # LDA配置
+    lda_config = config.get('keyword_extraction', {})
+    use_lda = lda_config.get('method') == 'lda'
+    lda_model_path = lda_config.get('lda_model_path')
+    top_k_topics = lda_config.get('top_k_topics', 3)
     
     print("=" * 80)
     print("文档分类分级系统")
