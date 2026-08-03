@@ -18,7 +18,7 @@
 api_url: "http://10.24.12.131:8002/v1/chat/completions"
 api_key: ""
 model: "MiniCPM5-1B"
-max_tokens: 8192
+max_tokens: 4096
 
 # ===== 备用模型配置（通过注释切换）=====
 # -- Secllm 模型 --

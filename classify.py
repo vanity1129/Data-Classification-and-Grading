@@ -326,6 +326,17 @@ def main():
                        default='outline_structured.json',
                        help='结构化大纲JSON文件路径（默认：outline_structured.json）')
     
+    # 关键词提取相关参数
+    parser.add_argument('--keyword-method',
+                       choices=['freq', 'lda'],
+                       help='关键词提取方法：freq（高频词）或 lda（主题模型），覆盖配置文件')
+    parser.add_argument('--lda-model',
+                       help='LDA模型路径（仅当keyword-method=lda时使用）')
+    parser.add_argument('--top-k-topics',
+                       type=int,
+                       default=3,
+                       help='选择前K个主题（仅当keyword-method=lda时使用，默认：3）')
+    
     args = parser.parse_args()
     
     # 加载配置
@@ -337,11 +348,30 @@ def main():
     model = args.model if args.model else config['model']
     max_tokens = args.max_tokens if args.max_tokens else config.get('max_tokens', 4096)
     
-    # LDA配置
+    # 关键词提取配置（命令行优先）
     lda_config = config.get('keyword_extraction', {})
-    use_lda = lda_config.get('method') == 'lda'
-    lda_model_path = lda_config.get('lda_model_path')
-    top_k_topics = lda_config.get('top_k_topics', 3)
+    
+    # 确定关键词提取方法
+    if args.keyword_method:
+        # 命令行指定
+        keyword_method = args.keyword_method
+        use_lda = (keyword_method == 'lda')
+    else:
+        # 使用配置文件
+        keyword_method = lda_config.get('method', 'freq')
+        use_lda = (keyword_method == 'lda')
+    
+    # 确定LDA模型路径
+    if args.lda_model:
+        lda_model_path = args.lda_model
+    else:
+        lda_model_path = lda_config.get('lda_model_path', 'models/industry_lda.model')
+    
+    # 确定主题数
+    if args.top_k_topics:
+        top_k_topics = args.top_k_topics
+    else:
+        top_k_topics = lda_config.get('top_k_topics', 3)
     
     print("=" * 80)
     print("文档分类分级系统")
@@ -357,6 +387,11 @@ def main():
         print(f"最大字符: {args.max_chars}")
     elif args.method == 'key-extraction':
         print(f"最大字符: {args.max_chars}")
+        # 显示关键词提取方法
+        print(f"关键词提取方法: {keyword_method}")
+        if use_lda:
+            print(f"  LDA模型: {lda_model_path}")
+            print(f"  主题数: {top_k_topics}")
     elif args.method == 'segmented':
         print(f"段大小: {args.segment_size}, 重叠: {args.overlap}, 最大段数: {args.max_segments}")
         print(f"合并策略: {args.merge_strategy}")
