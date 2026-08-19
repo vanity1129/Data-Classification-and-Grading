@@ -5,6 +5,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from pipeline_cache import prepare_documents, prepare_outline, write_run_manifest
+
 
 PROJECT_DIR = Path(__file__).parent
 
@@ -22,6 +24,10 @@ def main():
     parser.add_argument('--input', required=True, help='待分类文件或目录')
     parser.add_argument('--output', help='分类结果目录；默认按时间创建新目录')
     parser.add_argument('--work-dir', help='中间文件目录；默认按时间创建新目录')
+    parser.add_argument('--cache-dir', default='pipeline_cache',
+                        help='大纲解析和文本提取缓存目录（默认：pipeline_cache）')
+    parser.add_argument('--no-cache', action='store_true',
+                        help='忽略已有缓存，强制重新解析和提取并刷新缓存')
     parser.add_argument('--config', default='config.yaml', help='唯一模型配置文件')
     parser.add_argument('--retrieval-config', default='retrieval_terms.yaml',
                         help='候选检索和重排配置')
@@ -49,18 +55,30 @@ def main():
     run_id = datetime.now().strftime('%Y%m%d_%H%M%S')
     work_dir = Path(args.work_dir or f'pipeline_work/run_{run_id}')
     output_dir = Path(args.output or f'results/run_{run_id}')
+    cache_dir = Path(args.cache_dir)
     parsed_dir = work_dir / 'parsed_outline'
     extracted_dir = work_dir / 'extracted_text'
     parsed_dir.mkdir(parents=True, exist_ok=True)
     extracted_dir.mkdir(parents=True, exist_ok=True)
 
-    run_command([
-        sys.executable, 'parse_outline.py', '--input', str(outline_path),
-        '--output-dir', str(parsed_dir)
-    ])
-    run_command([
-        sys.executable, 'extract_text.py', str(input_path), '--output', str(extracted_dir)
-    ])
+    print("\n准备行业大纲")
+    outline_cache = prepare_outline(
+        outline_path, parsed_dir, cache_dir, force=args.no_cache
+    )
+    print(f"  {'命中缓存' if outline_cache['cache_hit'] else '重新解析'}: {outline_path.name}")
+
+    print("\n准备待分类文档")
+    document_cache = prepare_documents(
+        input_path, extracted_dir, cache_dir, force=args.no_cache
+    )
+    print(
+        f"  文档总数: {document_cache['total']}，"
+        f"缓存复用: {document_cache['cache_hits']}，"
+        f"重新提取: {document_cache['cache_misses']}"
+    )
+    write_run_manifest(
+        work_dir, outline_cache, document_cache, cache_dir, args.no_cache
+    )
 
     outline_txt = parsed_dir / f'{outline_path.stem}.txt'
     outline_json = parsed_dir / f'{outline_path.stem}_structured.json'

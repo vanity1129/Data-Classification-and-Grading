@@ -1,5 +1,6 @@
 """不访问模型服务的核心流水线回归测试。"""
 import json
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from evaluate_classification import extract_ground_truth
 from extract_text import extract_document, extract_text
 from outline_matcher import OutlineMatcher
 from parse_outline import generate_category_id, process_single_outline
+from pipeline_cache import prepare_documents, prepare_outline, write_run_manifest
 from text_processor import AdaptiveClassificationProcessor
 
 
@@ -61,25 +63,29 @@ def test_outline_parse_and_plain_text_extract():
 
 
 def test_adaptive_preprocessing_and_hybrid_retrieval():
-    outline_path = Path('parsed_outlines/outline_template_industry_structured.json')
-    processor = AdaptiveClassificationProcessor(
-        max_chars=3000, outline_json_path=str(outline_path),
-        short_threshold=20, medium_threshold=100
-    )
-    long_text = ('本制度规定生产计划编制、生产排程、产能安排和交付日期。' * 30)
-    processed = processor.process(long_text)
-    assert processed['adaptive_mode'] == 'hierarchical_evidence'
-    assert '分类证据' in processed['text']
-    assert len(processed['text']) <= 3000
+    source = Path('outline_document/outline_template_industry.xlsx')
+    with tempfile.TemporaryDirectory() as temp_dir:
+        result = process_single_outline(source, Path(temp_dir))
+        assert result['success']
+        outline_path = Path(temp_dir) / f'{source.stem}_structured.json'
+        processor = AdaptiveClassificationProcessor(
+            max_chars=3000, outline_json_path=str(outline_path),
+            short_threshold=20, medium_threshold=100
+        )
+        long_text = ('本制度规定生产计划编制、生产排程、产能安排和交付日期。' * 30)
+        processed = processor.process(long_text)
+        assert processed['adaptive_mode'] == 'hierarchical_evidence'
+        assert '分类证据' in processed['text']
+        assert len(processed['text']) <= 3000
 
-    matcher = OutlineMatcher.from_json_file(str(outline_path))
-    matches = matcher.match_classes('生产计划排程表包含计划数量、开工日期和完工日期', top_k=20)
-    assert matches
-    assert any('生产计划数据' in path for path, _ in matches[:5])
-    assert len(matches) <= 20
+        matcher = OutlineMatcher.from_json_file(str(outline_path))
+        matches = matcher.match_classes('生产计划排程表包含计划数量、开工日期和完工日期', top_k=20)
+        assert matches
+        assert any('生产计划数据' in path for path, _ in matches[:5])
+        assert len(matches) <= 20
 
-    fields = processed['retrieval_fields']
-    assert {'title', 'headings', 'table_fields', 'body', 'ending'} <= set(fields)
+        fields = processed['retrieval_fields']
+        assert {'title', 'headings', 'table_fields', 'body', 'ending'} <= set(fields)
 
 
 def test_reranking_uses_filename_and_negative_terms():
@@ -154,6 +160,38 @@ def test_ground_truth_uses_outline_path_not_trailing_folders():
     }
 
 
+def test_content_hash_cache_reuses_and_invalidates():
+    with tempfile.TemporaryDirectory() as temp_dir:
+        root = Path(temp_dir)
+        cache_dir = root / 'cache'
+        outline_source = root / 'industry.xlsx'
+        shutil.copy2('outline_document/outline_template_industry.xlsx', outline_source)
+
+        first_outline = prepare_outline(outline_source, root / 'run1' / 'outline', cache_dir)
+        second_outline = prepare_outline(outline_source, root / 'run2' / 'outline', cache_dir)
+        assert not first_outline['cache_hit']
+        assert second_outline['cache_hit']
+        assert first_outline['cache_key'] == second_outline['cache_key']
+
+        source_dir = root / 'documents'
+        source_dir.mkdir()
+        source_file = source_dir / 'sample.txt'
+        source_file.write_text('生产计划测试内容', encoding='utf-8')
+        first_documents = prepare_documents(source_dir, root / 'run1' / 'text', cache_dir)
+        second_documents = prepare_documents(source_dir, root / 'run2' / 'text', cache_dir)
+        assert first_documents['cache_misses'] == 1
+        assert second_documents['cache_hits'] == 1
+
+        source_file.write_text('生产计划测试内容已经修改', encoding='utf-8')
+        changed_documents = prepare_documents(source_dir, root / 'run3' / 'text', cache_dir)
+        assert changed_documents['cache_misses'] == 1
+        assert (root / 'run3' / 'text' / 'sample.txt').read_text('utf-8').endswith('已经修改')
+
+        write_run_manifest(root / 'run3', second_outline, changed_documents, cache_dir, False)
+        manifest = json.loads((root / 'run3' / 'cache_manifest.json').read_text('utf-8'))
+        assert manifest['document_summary']['cache_misses'] == 1
+
+
 if __name__ == '__main__':
     test_stable_category_id()
     test_old_outline_compatibility_and_resolution()
@@ -162,4 +200,5 @@ if __name__ == '__main__':
     test_reranking_uses_filename_and_negative_terms()
     test_prompt_is_concise_and_purpose_first()
     test_ground_truth_uses_outline_path_not_trailing_folders()
+    test_content_hash_cache_reuses_and_invalidates()
     print('核心流水线测试通过')

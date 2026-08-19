@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Dict, List
 from utils import (
     extract_document_title, extract_chapter_titles, get_text_summary,
-    extract_keywords, extract_keywords_lda, extract_financial_terms, extract_entities,
+    extract_keywords, extract_financial_terms, extract_entities,
     extract_numbers_and_amounts, extract_table_titles, split_into_segments,
     extract_industry_terms_dynamic
 )
@@ -52,38 +52,16 @@ class TruncateProcessor(TextProcessor):
 class KeyExtractionProcessor(TextProcessor):
     """方式2：关键信息提取"""
     
-    def __init__(self, max_chars: int = 15000, outline_json_path: str = None,
-                 use_lda: bool = False, lda_model_path: str = None):
+    def __init__(self, max_chars: int = 15000, outline_json_path: str = None):
         """
         初始化关键信息提取处理器
         
         Args:
             max_chars: 最大字符数
             outline_json_path: 大纲JSON路径
-            use_lda: 是否使用LDA关键词提取
-            lda_model_path: LDA模型路径
         """
         self.max_chars = max_chars
         self.outline_json_path = outline_json_path
-        self.use_lda = use_lda
-        self.lda_model_path = lda_model_path
-        
-        # LDA管理器（懒加载）
-        self._lda_manager = None
-    
-    @property
-    def lda_manager(self):
-        """LDA管理器（懒加载）"""
-        if self._lda_manager is None and self.use_lda and self.lda_model_path:
-            try:
-                from lda_manager import LDAManager
-                self._lda_manager = LDAManager(self.lda_model_path)
-            except Exception as e:
-                import logging
-                logging.warning(f"加载LDA模型失败: {e}")
-                self._lda_manager = None
-        
-        return self._lda_manager
     
     def process(self, text: str) -> Dict:
         """提取关键信息"""
@@ -108,15 +86,7 @@ class KeyExtractionProcessor(TextProcessor):
                 'summary': chapter_summary
             })
         
-        keywords = extract_keywords(text, top_n=20)
-        
-        # 根据配置选择关键词提取方法
-        if self.use_lda and self.lda_manager:
-            keywords = extract_keywords_lda(text, self.lda_manager, top_n=20)
-        else:
-            keywords = extract_keywords(text, top_n=20)
-        
-        info['keywords'] = keywords
+        info['keywords'] = extract_keywords(text, top_n=20)
         
         # 动态提取行业术语（替代硬编码金融术语）
         if self.outline_json_path:
