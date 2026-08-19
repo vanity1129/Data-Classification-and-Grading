@@ -5,8 +5,8 @@ import requests, sys
 if sys.platform == "win32":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-api_url = "http://10.5.225.21:18089/v1/chat/completions"
-api_key = "sk-AWpBSMUyNSx9yRcKUl6eVw"
+api_url = "http://127.0.0.1:8000/v1/chat/completions"
+api_key = ""
 model = "secllm-v3.5-lite"
 
 prompt = input("请输入问题: ")

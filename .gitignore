@@ -7,6 +7,24 @@ __pycache__/
 *.egg-info/
 dist/
 build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+env/
+
+# 本地配置和密钥（仓库中只保留 config.yaml.example）
+config.yaml
+config.local.yaml
+config.*.local.yaml
+.env
+.env.*
+*.key
+*.pem
+secrets/
 
 # IDE
 .vscode/
@@ -17,11 +35,26 @@ build/
 # 大文件目录（不提交）
 提取文本/
 测试用例/
+extracted_text/
+extracted_texts/
+uploads/
+input_documents/
 
-# 测试结果目录（不提交）
+# 流水线中间文件和分类/评估结果（不提交）
+pipeline_work/
 classification_results/
-results_industry_qwen_*
-results_industry_minicpm5_1b_*
+results/
+results*/
+parsed_outlines/
+
+# 训练模型和索引产物（代码中保留路径配置，不提交二进制产物）
+models/*.model
+models/*.model.*
+models/*.dict
+models/*.json
+models/*.npy
+models/*.state
+models/*.id2word
 
 # 行业术语缓存（不提交）
 industry_terms/
@@ -35,6 +68,8 @@ experiment_summary.md
 *.log
 *.bak
 *.bak2
+*.cache
+~$*
 
 # 系统文件
 .DS_Store

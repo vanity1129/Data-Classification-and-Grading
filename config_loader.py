@@ -19,8 +19,8 @@ def load_config(config_path='config.yaml'):
         print(f"警告: 配置文件不存在 {config_path}")
         print("使用默认配置")
         return {
-            'api_url': 'http://10.5.225.21:18089/v1/chat/completions',
-            'api_key': 'sk-AWpBSMUyNSx9yRcKUl6eVw',
+            'api_url': 'http://127.0.0.1:8000/v1/chat/completions',
+            'api_key': '',
             'model': 'secllm-v3.5-lite',
             'max_tokens': 4096
         }

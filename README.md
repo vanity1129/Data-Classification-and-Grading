@@ -2,11 +2,28 @@
 
 一个基于大语言模型的文档自动分类分级系统，支持PDF、DOCX、DOC等多种文档格式。
 
+## 当前推荐完整流程
+
+```bash
+python3 run_all.py \
+  --outline "行业大纲.xlsx" \
+  --input "待分类文件目录"
+```
+
+该命令自动完成大纲解析与稳定分类ID生成、多格式文本抽取、自适应分类证据压缩、
+混合候选召回、单模型分类以及分类路径/分级字段回填。默认按时间创建全新的中间目录
+和结果目录，避免历史文件混入。
+
+准确率评估是内部验证阶段，继续独立使用 `evaluate_classification.py`，不会在面向用户的
+`run_all.py` 中自动执行。
+
 ## 🎯 核心特性
 
-### 1. 智能匹配优化（推荐）
+### 1. 混合召回与二阶段重排（推荐）
 
-基于大纲"对应数据"字段的智能筛选，显著降低Token消耗并提升准确率。
+第一阶段使用 BM25、中文2/3-gram、完整术语和分类路径进行高召回；
+第二阶段根据文件名、标题、章节、表格、正文、同义词、区分术语和排除条件重排。
+权重和行业规则位于 `retrieval_terms.yaml`，不配置特定规则时仍会从大纲自动构建标签画像。
 
 **核心优势**：
 - 💰 **Token节省63%**：大纲从25K压缩到2.6K字符
@@ -31,7 +48,13 @@ python3 classify.py extracted_texts/ --use-matching
 
 ---
 
-### 2. 三种文本处理方式
+### 2. 四种文本处理方式
+
+#### 推荐：自适应处理（adaptive）
+- 短文档使用清洗后的全文
+- 中等文档生成分类导向画像
+- 超长文档从全文各区域提取带来源的分类证据
+- 不调用第二个模型
 
 系统支持三种文本处理方式，通过参数控制，方便实验对比：
 
@@ -77,10 +100,11 @@ pip install openpyxl pypdf python-docx requests
 ### 方式1：一键运行（推荐）
 
 ```bash
-python3 run_all.py
+python3 run_all.py \
+  --outline "行业大纲.xlsx" \
+  --input "待分类文件目录" \
+  --workers 4
 ```
-
-按提示输入文档路径即可完成整个流程。
 
 ### 方式2：分步运行
 
@@ -182,6 +206,16 @@ python3 classify.py [INPUT] [OPTIONS]
   --use-matching              启用基于对应数据的智能匹配
   --max-matched-classes N     最大匹配分类数（默认：20）
   --outline-json FILE         结构化大纲JSON文件（默认：outline_structured.json）
+  --retrieval-config FILE     检索权重、同义词与区分规则（默认：retrieval_terms.yaml）
+```
+
+可使用不调用模型的离线工具评估候选排序：
+
+```bash
+python3 evaluate_retrieval.py \
+  --input "提取文本目录" \
+  --outline-json "结构化大纲.json" \
+  --output "retrieval_eval.json"
 ```
 
 ### 关键词提取参数
@@ -251,8 +285,8 @@ python3 train_lda_model.py \
 **配置优先级**：命令行参数 > 配置文件 > 默认值
 
 **可用模型列表**：
-- **Secllm-v3.5-lite** (服务器: 10.5.225.21:18089) - 金融领域专业分类
-- **Qwen3.5-4B** (服务器: 10.24.12.131:8000) - 通用文本处理
+- **Secllm-v3.5-lite** - 金融领域专业分类
+- **Qwen3.5-4B** - 通用文本处理
 
 **多模型配置方法**：
 
@@ -263,14 +297,14 @@ vim config.yaml
 
 # 示例配置：
 # ===== 当前使用的模型 =====
-api_url: "http://10.24.12.131:8000/v1/chat/completions"
+api_url: "http://127.0.0.1:8000/v1/chat/completions"
 api_key: ""
 model: "Qwen3.5-4B"
 max_tokens: 512
 
 # ===== 备用模型配置（注释状态）=====
-# api_url: "http://10.5.225.21:18089/v1/chat/completions"
-# api_key: "sk-AWpBSMUyNSx9yRcKUl6eVw"
+# api_url: "http://127.0.0.1:8000/v1/chat/completions"
+# api_key: "YOUR_API_KEY"
 # model: "secllm-v3.5-lite"
 # max_tokens: 4096
 
@@ -286,8 +320,8 @@ python3 classify.py input.txt --model Qwen3.5-4B --max-tokens 512
 # 切换到 Secllm 模型
 python3 classify.py input.txt \
   --model secllm-v3.5-lite \
-  --api-url http://10.5.225.21:18089/v1/chat/completions \
-  --api-key "sk-AWpBSMUyNSx9yRcKUl6eVw" \
+  --api-url http://127.0.0.1:8000/v1/chat/completions \
+  --api-key "YOUR_API_KEY" \
   --max-tokens 4096
 
 # 完全自定义

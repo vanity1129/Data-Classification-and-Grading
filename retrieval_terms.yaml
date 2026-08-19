@@ -1,0 +1,90 @@
+# 候选检索与二阶段重排配置。可以按新行业大纲增删，不配置时系统仍会自动生成标签画像。
+weights:
+  filename: 2.5
+  title: 3.0
+  headings: 1.8
+  table_fields: 1.5
+  body: 1.0
+  ending: 0.6
+
+rerank:
+  enabled: true
+  pool_size: 100
+  base_score_weight: 40.0
+  exact_term_weight: 1.0
+  distinctive_term_bonus: 2.0
+  multi_region_bonus: 2.0
+  negative_term_penalty: 7.0
+  minimum_candidates: 5
+  relative_score_floor: 0.0
+
+generic_terms:
+  - 数据
+  - 信息
+  - 管理
+  - 系统
+  - 相关
+  - 业务
+  - 工业
+  - 生产
+  - 企业
+  - 平台
+  - 项目
+  - 报告
+  - 分析
+  - 方案
+  - 技术
+
+synonyms:
+  物流: [运输, 配送, 仓储, 货运, 快递, 承运]
+  生产计划: [排产, 排程, 计划管理, 生产排程, 生产计划]
+  质量管理: [品质, 质检, 质量检验, 自检, 互检, 不合格]
+  代理商: [经销商, 渠道商, 代理厂家]
+  资产: [固定资产, 国有资产, 净资产, 资产总额]
+  资产运维: [维保, 维护, 检修, 巡检, 运维]
+  业务知识库: [作业指导书, 操作规范, 工作指引, 业务手册]
+
+document_types:
+  制度指南: [制度, 规范, 作业指导书, 手册, 指引]
+  营销材料: [解决方案, 产品介绍, 应用案例, 推荐指南]
+  行业研究: [行业报告, 发展趋势, 市场份额, 产业发展]
+  采购交易: [采购, 中标, 成交, 报价, 供应商]
+
+category_rules:
+  "生产相关 > 供销数据 > 物流数据":
+    positive_terms: [物流运行, 运输, 配送, 仓储, 货运, 快递, 承运]
+    negative_terms: [供应商名称, 采购订单, 物料价格]
+    distinction: "以运输、仓储、配送和物流运行为核心，不以供应商采购协同为核心"
+  "生产相关 > 供销数据 > 供应链数据":
+    positive_terms: [采购订单, 供应商, 物料价格, 采购, 上下游协同]
+    negative_terms: [物流运行, 运输量, 快递业务量]
+    distinction: "以供应商、采购、物料价格和上下游协同为核心"
+  "经营管理 > 业务运营 > 营销数据":
+    positive_terms: [解决方案, 产品介绍, 公开价格, 应用案例, 营销计划]
+    negative_terms: [代理商基本信息, 客户基本信息, 销售指导书]
+    document_types: [营销材料]
+    distinction: "以对外产品、价格、解决方案或营销计划为核心"
+  "用户相关 > 组织 > 组织基本信息":
+    positive_terms: [代理商, 经销商, 客户基本信息, 企业名称, 联系方式]
+    negative_terms: [解决方案详情, 公开价格, 营销计划]
+    distinction: "以代理商、经销商或客户等组织主体的基本属性为核心"
+  "经营管理 > 业务运营 > 资产信息":
+    positive_terms: [资产总额, 固定资产, 净资产, 资产清单, 资产状况]
+    negative_terms: [维保, 维护记录, 检修, 巡检]
+    distinction: "描述资产本体、价值、规模或权属"
+  "经营管理 > 业务运营 > 资产运维数据":
+    positive_terms: [运维, 维保, 维护记录, 检修, 巡检, 故障]
+    negative_terms: [资产总额, 净资产, 资产权属]
+    distinction: "描述资产使用期间的维护、检修、巡检或故障处置"
+  "生产相关 > 生产管理数据 > 生产计划数据":
+    positive_terms: [生产计划, 排产, 排程, 排班, 计划数量, 开工日期, 完工日期]
+    negative_terms: [公开价格, 销售统计]
+    distinction: "以生产排产、排班、产能安排和完工计划为核心"
+  "生产相关 > 生产管理数据 > 质量管理数据":
+    positive_terms: [质量管理, 品质, 质检, 质量检验, 自检, 互检, 不合格]
+    negative_terms: [工艺设计, 工艺路线]
+    distinction: "以质量标准、检验、判定和不合格处置为核心"
+  "经营管理 > 业务运营 > 业务知识库":
+    positive_terms: [销售指导书, 作业指导书, 操作规范, 业务手册, 话术]
+    document_types: [制度指南]
+    distinction: "以业务操作知识、规范、指引或话术为核心"

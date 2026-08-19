@@ -1,100 +1,92 @@
-"""一键运行整个分类流程"""
+"""一键运行：解析用户大纲、提取多格式文件、使用单一配置模型分类。"""
+import argparse
+import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 
-def run_command(cmd: str):
-    """运行命令并打印输出"""
-    print(f"\n执行: {cmd}")
-    print("=" * 80)
-    import subprocess
-    result = subprocess.run(cmd, shell=True, cwd=Path(__file__).parent)
+PROJECT_DIR = Path(__file__).parent
+
+
+def run_command(args):
+    print(f"\n执行: {' '.join(str(arg) for arg in args)}")
+    result = subprocess.run(args, cwd=PROJECT_DIR)
     if result.returncode != 0:
-        print(f"错误: 命令执行失败，返回码 {result.returncode}")
-        sys.exit(1)
+        raise SystemExit(result.returncode)
 
 
 def main():
-    print("=" * 80)
-    print("金融行业文档分类分级系统 - 完整流程")
-    print("=" * 80)
-    
-    print("\n步骤1: 解析大纲")
-    print("说明: 解析Excel大纲，生成文本格式和JSON格式")
-    run_command("python3 parse_outline.py")
-    
-    print("\n步骤2: 提取文档文本")
-    print("说明: 从PDF/DOCX/DOC中提取纯文本")
-    input_path = input("请输入文档路径（文件或目录，默认：测试用例/）: ").strip()
-    if not input_path:
-        input_path = "测试用例/"
-    run_command(f"python3 extract_text.py '{input_path}'")
-    
-    print("\n步骤3: 文档分类")
-    print("-" * 80)
-    
-    # 智能匹配选项
-    print("\n【智能匹配功能】")
-    print("说明: 基于大纲'对应数据'字段的智能筛选")
-    print("效果: Token消耗降低63%，准确率提升")
-    use_matching = input("是否启用智能匹配？(y/n，默认：y): ").strip().lower()
-    use_matching = (use_matching != 'n')
-    
-    if use_matching:
-        print("✓ 已启用智能匹配")
-    else:
-        print("✗ 未启用智能匹配")
-    
-    # 处理方式选择
-    print("\n【文本处理方式】")
-    print("  1. truncate    - 截断处理（快速，适合短文档）")
-    print("  2. key-extraction - 关键信息提取（推荐，适合长文档）")
-    print("  3. segmented   - 分段处理（最准确，适合多主题文档，成本高）")
-    
-    method = input("请选择方式 (1/2/3，默认：2): ").strip()
-    
-    if method == '1':
-        method = 'truncate'
-        print("✓ 已选择：截断处理")
-    elif method == '3':
-        method = 'segmented'
-        print("✓ 已选择：分段处理")
-    else:
-        method = 'key-extraction'
-        print("✓ 已选择：关键信息提取")
-    
-    # 输出目录
-    output_dir = input("\n请输入输出目录（默认：results）: ").strip()
-    if not output_dir:
-        output_dir = "results"
-    
-    # 构建命令
-    cmd = f"python3 classify.py --method {method} --output '{output_dir}'"
-    if use_matching:
-        cmd += " --use-matching"
-    
-    print("\n最终命令:")
-    print(f"  {cmd}")
-    print()
-    
-    run_command(cmd)
-    
-    # 结果提示
-    print("\n" + "=" * 80)
-    print("处理完成！")
-    print("=" * 80)
-    
-    if use_matching:
-        print("✓ 智能匹配已启用，Token消耗节省约63%")
-    
-    print(f"✓ 分类结果保存在: {output_dir}/")
-    print("\n查看结果:")
-    print(f"  cat {output_dir}/*.json")
-    print(f"  ls -lh {output_dir}/")
-    
-    print("\n" + "=" * 80)
-    print("感谢使用！")
-    print("=" * 80)
+    parser = argparse.ArgumentParser(description='数据分类分级完整流水线')
+    parser.add_argument('--outline', required=True, help='用户提供的行业分类分级大纲xlsx')
+    parser.add_argument('--input', required=True, help='待分类文件或目录')
+    parser.add_argument('--output', help='分类结果目录；默认按时间创建新目录')
+    parser.add_argument('--work-dir', help='中间文件目录；默认按时间创建新目录')
+    parser.add_argument('--config', default='config.yaml', help='唯一模型配置文件')
+    parser.add_argument('--retrieval-config', default='retrieval_terms.yaml',
+                        help='候选检索和重排配置')
+    parser.add_argument('--method', choices=['adaptive', 'truncate', 'key-extraction', 'segmented'],
+                        default='adaptive')
+    parser.add_argument('--max-chars', type=int, default=15000)
+    parser.add_argument('--short-threshold', type=int, default=6000)
+    parser.add_argument('--medium-threshold', type=int, default=30000)
+    parser.add_argument('--evidence-sentences', type=int, default=36)
+    parser.add_argument('--max-matched-classes', type=int, default=20)
+    parser.add_argument('--max-retries', type=int, default=1)
+    parser.add_argument('--workers', type=int, default=1, help='分类并发数，建议2-4')
+    parser.add_argument('--resume', action='store_true', help='跳过已有成功结果，安全续跑')
+    args = parser.parse_args()
+
+    outline_path = Path(args.outline)
+    input_path = Path(args.input)
+    if not outline_path.is_file():
+        parser.error(f'大纲不存在: {outline_path}')
+    if outline_path.suffix.lower() != '.xlsx':
+        parser.error('当前大纲解析器要求xlsx格式')
+    if not input_path.exists():
+        parser.error(f'输入不存在: {input_path}')
+
+    run_id = datetime.now().strftime('%Y%m%d_%H%M%S')
+    work_dir = Path(args.work_dir or f'pipeline_work/run_{run_id}')
+    output_dir = Path(args.output or f'results/run_{run_id}')
+    parsed_dir = work_dir / 'parsed_outline'
+    extracted_dir = work_dir / 'extracted_text'
+    parsed_dir.mkdir(parents=True, exist_ok=True)
+    extracted_dir.mkdir(parents=True, exist_ok=True)
+
+    run_command([
+        sys.executable, 'parse_outline.py', '--input', str(outline_path),
+        '--output-dir', str(parsed_dir)
+    ])
+    run_command([
+        sys.executable, 'extract_text.py', str(input_path), '--output', str(extracted_dir)
+    ])
+
+    outline_txt = parsed_dir / f'{outline_path.stem}.txt'
+    outline_json = parsed_dir / f'{outline_path.stem}_structured.json'
+    classify_input = extracted_dir if input_path.is_dir() else extracted_dir / f'{input_path.stem}.txt'
+    classify_command = [
+        sys.executable, 'classify.py', str(classify_input),
+        '--config', args.config,
+        '--outline', str(outline_txt),
+        '--outline-json', str(outline_json),
+        '--retrieval-config', args.retrieval_config,
+        '--method', args.method,
+        '--max-chars', str(args.max_chars),
+        '--short-threshold', str(args.short_threshold),
+        '--medium-threshold', str(args.medium_threshold),
+        '--evidence-sentences', str(args.evidence_sentences),
+        '--use-matching',
+        '--max-matched-classes', str(args.max_matched_classes),
+        '--max-retries', str(args.max_retries),
+        '--workers', str(max(1, args.workers)),
+        '--output', str(output_dir)
+    ]
+    if args.resume:
+        classify_command.append('--resume')
+    run_command(classify_command)
+
+    print(f'\n处理完成，分类结果位于: {output_dir.resolve()}')
 
 
 if __name__ == '__main__':

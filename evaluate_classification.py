@@ -3,6 +3,7 @@
 import json
 import os
 import argparse
+from collections import Counter
 from pathlib import Path
 from typing import Dict, List, Set
 from datetime import datetime
@@ -66,9 +67,14 @@ def load_outline(outline_json_path: str) -> tuple[int, Set[str]]:
     return level_count, all_paths
 
 
-def extract_ground_truth(file_path: str, base_dir: str, level_count: int) -> Dict[str, str]:
+def extract_ground_truth(file_path: str, base_dir: str, level_count: int,
+                         all_outline_paths: Set[str] = None) -> Dict[str, str]:
     """
-    从文件路径提取正确答案（从文件名向前倒着取）
+    从文件路径提取正确答案。
+
+    优先在目录路径中查找与大纲完整匹配的连续分类路径。这能兼容
+    叶子类别之后还有样本分组目录或重复目录的测试集。仅在无法匹配大纲时，
+    才使用旧的“最后 N 级目录”兼容逻辑。
     
     Args:
         file_path: 文件完整路径
@@ -83,23 +89,42 @@ def extract_ground_truth(file_path: str, base_dir: str, level_count: int) -> Dic
         示例（3级）：parts[-(3+1)], parts[-(3)], parts[-(3-1)]
         即：parts[-4], parts[-3], parts[-2]
     """
-    rel_path = file_path.replace(base_dir + '/', '')
-    
-    parts = rel_path.split('/')
+    try:
+        rel_path = os.path.relpath(file_path, base_dir)
+    except ValueError:
+        rel_path = file_path
+
+    parts = list(Path(rel_path).parts)
     
     # 至少需要：level_count个子类目录 + 1个文件名
     if len(parts) < level_count + 1:
         return None
     
-    ground_truth = {}
     level_names = ['一级子类', '二级子类', '三级子类', '四级子类', '五级子类', '六级子类']
+
+    directory_parts = parts[:-1]
+    matched_parts = None
+    if all_outline_paths:
+        matches = []
+        for start in range(len(directory_parts) - level_count + 1):
+            candidate = directory_parts[start:start + level_count]
+            if ' > '.join(candidate) in all_outline_paths:
+                matches.append(candidate)
+        if matches:
+            # 正常情况下只会命中一条；若有重复路径，取最靠近文件的一条。
+            matched_parts = matches[-1]
+
+    if matched_parts is None:
+        matched_parts = directory_parts[-level_count:]
+
+    ground_truth = {}
     
     # 从文件名向前倒着取
     # 一级子类：parts[-(level_count + 1)]
     # 二级子类：parts[-(level_count)]
     # 三级子类：parts[-(level_count - 1)]
     for i in range(level_count):
-        ground_truth[level_names[i]] = parts[-(level_count - i + 1)]
+        ground_truth[level_names[i]] = matched_parts[i]
     
     return ground_truth
 
@@ -200,7 +225,10 @@ def evaluate_all(classification_dir: str,
         'invalid': 0,
         'accuracy': 0.0,
         'level_count': level_count,
-        'errors': []
+        'errors': [],
+        'level_correct': [0] * level_count,
+        'retrieval_ranks': [],
+        'confusion_pairs': Counter(),
     }
     
     classification_path = Path(classification_dir)
@@ -230,7 +258,9 @@ def evaluate_all(classification_dir: str,
                 print(f"  警告: 原始文件不存在 {original_file}")
                 continue
             
-            ground_truth = extract_ground_truth(str(original_file), base_dir, level_count)
+            ground_truth = extract_ground_truth(
+                str(original_file), base_dir, level_count, all_outline_paths
+            )
             
             if not ground_truth:
                 print(f"  警告: 无法提取正确答案 {original_file}")
@@ -241,6 +271,25 @@ def evaluate_all(classification_dir: str,
             is_valid = validate_classification(prediction, level_count, all_outline_paths)
             
             is_correct = compare_classification(ground_truth, prediction, level_count)
+
+            for level_index in range(level_count):
+                if all(
+                    ground_truth.get(level_names) == prediction.get(level_names)
+                    for level_names in ['一级子类', '二级子类', '三级子类', '四级子类', '五级子类', '六级子类'][:level_index + 1]
+                ):
+                    results['level_correct'][level_index] += 1
+
+            ground_path = ' > '.join(
+                ground_truth.get(name, '') for name in
+                ['一级子类', '二级子类', '三级子类', '四级子类', '五级子类', '六级子类'][:level_count]
+            )
+            candidates = [
+                item.get('path') for item in
+                result_data.get('retrieval', {}).get('matched_classes', [])
+            ]
+            results['retrieval_ranks'].append(
+                candidates.index(ground_path) + 1 if ground_path in candidates else None
+            )
             
             results['total'] += 1
             
@@ -257,6 +306,11 @@ def evaluate_all(classification_dir: str,
                 results['correct'] += 1
             else:
                 results['incorrect'] += 1
+                predicted_path = ' > '.join(
+                    prediction.get(name, '') for name in
+                    ['一级子类', '二级子类', '三级子类', '四级子类', '五级子类', '六级子类'][:level_count]
+                )
+                results['confusion_pairs'][(ground_path, predicted_path)] += 1
                 results['errors'].append({
                     'file_name': original_file.name,
                     'ground_truth': ground_truth,
@@ -270,6 +324,21 @@ def evaluate_all(classification_dir: str,
     
     if results['total'] > 0:
         results['accuracy'] = (results['correct'] / results['total']) * 100
+        results['level_accuracies'] = [
+            count / results['total'] * 100 for count in results['level_correct']
+        ]
+        ranks = results['retrieval_ranks']
+        results['retrieval_metrics'] = {
+            f'Recall@{k}': sum(rank is not None and rank <= k for rank in ranks) / len(ranks) * 100
+            for k in (1, 3, 5, 10)
+        }
+        results['retrieval_metrics']['MRR'] = (
+            sum(1.0 / rank for rank in ranks if rank) / len(ranks)
+        )
+        results['top_confusions'] = [
+            {'ground_truth': pair[0], 'prediction': pair[1], 'count': count}
+            for pair, count in results['confusion_pairs'].most_common(10)
+        ]
     
     return results
 
@@ -298,6 +367,21 @@ def print_report(statistics: Dict, output_file: str = None):
     report_lines.append(f"  分类错误数量: {statistics['incorrect']}")
     report_lines.append(f"  无效分类数量: {statistics['invalid']}")
     report_lines.append(f"  准确率: {statistics['accuracy']:.2f}%")
+    if statistics.get('level_accuracies'):
+        report_lines.append("\n分层路径准确率:")
+        for index, accuracy in enumerate(statistics['level_accuracies'], 1):
+            report_lines.append(f"  前{index}级路径: {accuracy:.2f}%")
+    if statistics.get('retrieval_metrics'):
+        report_lines.append("\n候选检索指标:")
+        for name, value in statistics['retrieval_metrics'].items():
+            suffix = '%' if name.startswith('Recall') else ''
+            report_lines.append(f"  {name}: {value:.2f}{suffix}")
+    if statistics.get('top_confusions'):
+        report_lines.append("\n高频混淆类别对:")
+        for item in statistics['top_confusions']:
+            report_lines.append(
+                f"  {item['ground_truth']} -> {item['prediction']}: {item['count']}次"
+            )
     
     if statistics['errors']:
         report_lines.append(f"\n错误分类详情:")
@@ -369,6 +453,16 @@ def main():
     report_path = Path(args.classification_dir) / report_filename
     
     print_report(statistics, str(report_path))
+
+    metrics_path = Path(args.classification_dir) / f"评估指标_{timestamp}.json"
+    machine_readable = {
+        key: value for key, value in statistics.items()
+        if key not in {'confusion_pairs'}
+    }
+    metrics_path.write_text(
+        json.dumps(machine_readable, ensure_ascii=False, indent=2), encoding='utf-8'
+    )
+    print(f"评估指标JSON已保存: {metrics_path}")
 
 
 if __name__ == '__main__':

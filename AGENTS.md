@@ -14,7 +14,7 @@
 
 ## Notes
 
-- Both scripts have hardcoded default API URLs and keys pointing to `http://10.5.225.21:18089`. Override via command-line arguments.
+- Both scripts use a localhost placeholder by default. Override the API URL and key via command-line arguments or local configuration.
 - On Windows, stdout is reconfigured to UTF-8 to avoid GBK encoding issues with emoji output.
 - Image test uses base64 encoding of the image file embedded in a multi-modal message payload.
 - Model switching priority: command-line arguments > config.yaml > hardcoded defaults.

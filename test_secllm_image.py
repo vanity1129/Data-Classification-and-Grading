@@ -57,12 +57,12 @@ def main():
     )
     parser.add_argument(
         "--api-url",
-        default="http://10.5.225.21:18089/v1/chat/completions",
+        default="http://127.0.0.1:8000/v1/chat/completions",
         help="API 地址",
     )
     parser.add_argument(
         "--api-key",
-        default="sk-AWpBSMUyNSx9yRcKUl6eVw",
+        default="",
         help="API Key",
     )
     parser.add_argument(

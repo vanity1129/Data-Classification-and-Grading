@@ -1,58 +1,49 @@
 """解析行业分类分级大纲Excel文件 - 支持批量处理"""
 import xml.etree.ElementTree as ET
 import argparse
+import hashlib
 import json
+import re
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Dict, List
 
 
+def normalize_class_path(parts: List[str]) -> str:
+    """规范化分类路径，确保同一路径始终生成相同ID。"""
+    return ' > '.join(' '.join(str(part).strip().split()) for part in parts if str(part).strip())
+
+
+def generate_category_id(parts: List[str]) -> str:
+    """根据完整末级路径生成稳定、与Excel行顺序无关的分类ID。"""
+    normalized_path = normalize_class_path(parts)
+    digest = hashlib.sha256(normalized_path.encode('utf-8')).hexdigest()[:12].upper()
+    return f'CAT-{digest}'
+
+
 def parse_xlsx(xlsx_path: str) -> list:
-    """解析xlsx文件，返回分类数据列表"""
-    import zipfile
-    
-    with zipfile.ZipFile(xlsx_path, 'r') as z:
-        # 解析共享字符串
-        with z.open('xl/sharedStrings.xml') as f:
-            tree = ET.parse(f)
-            root = tree.getroot()
-            ns = {'main': 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
-            
-            shared_strings = []
-            for si in root.findall('.//main:si', ns):
-                text_parts = []
-                for t in si.findall('.//main:t', ns):
-                    if t.text:
-                        text_parts.append(t.text)
-                shared_strings.append(''.join(text_parts))
-        
-        # 解析工作表
-        with z.open('xl/worksheets/sheet1.xml') as f:
-            tree = ET.parse(f)
-            root = tree.getroot()
-            
-            rows_data = []
-            for row in root.findall('.//main:row', ns):
-                row_num = int(row.get('r'))
-                cells = {}
-                
-                for cell in row.findall('main:c', ns):
-                    cell_ref = cell.get('r')
-                    col_letter = ''.join(c for c in cell_ref if c.isalpha())
-                    cell_type = cell.get('t')
-                    value_elem = cell.find('main:v', ns)
-                    
-                    if value_elem is not None:
-                        if cell_type == 's':
-                            idx = int(value_elem.text)
-                            cells[col_letter] = shared_strings[idx]
-                        else:
-                            cells[col_letter] = value_elem.text
-                    else:
-                        cells[col_letter] = ''
-                
-                rows_data.append((row_num, cells))
-    
+    """使用openpyxl解析活动工作表，兼容inline string、公式结果和合并单元格。"""
+    from openpyxl import load_workbook
+    from openpyxl.utils import get_column_letter
+
+    workbook = load_workbook(xlsx_path, data_only=True)
+    sheet = workbook.active
+    merged_values = {}
+    for merged_range in sheet.merged_cells.ranges:
+        value = sheet.cell(merged_range.min_row, merged_range.min_col).value
+        for row in range(merged_range.min_row, merged_range.max_row + 1):
+            for col in range(merged_range.min_col, merged_range.max_col + 1):
+                merged_values[(row, col)] = value
+
+    rows_data = []
+    for row in range(1, sheet.max_row + 1):
+        cells = {}
+        for col in range(1, sheet.max_column + 1):
+            value = merged_values.get((row, col), sheet.cell(row, col).value)
+            cells[get_column_letter(col)] = '' if value is None else str(value).strip()
+        rows_data.append((row, cells))
+    workbook.close()
     return rows_data
 
 
@@ -65,7 +56,8 @@ def parse_header(rows_data: list) -> tuple:
                 for col_letter, val in cells.items():
                     clean_name = val.replace('*', '').strip()
                     column_map[clean_name] = col_letter
-                data_start_row = row_num + 4
+                # 后续由提取逻辑识别并跳过说明/示例行，不依赖固定模板偏移。
+                data_start_row = row_num + 1
                 return column_map, row_num, data_start_row
     
     return {}, 0, 7
@@ -95,18 +87,32 @@ def extract_classification_data(rows_data: list, column_map: Dict[str, str], dat
     data_level_col = column_map.get('数据分级', '') or column_map.get('安全级别', '')
     sensitive_level_col = column_map.get('敏感分级', '')
     important_data_col = column_map.get('重要数据', '')
+    config_col = column_map.get('配置项', '')
+    last_level_values = {level: '' for level in levels}
     
     for row_num, cells in rows_data:
         if row_num < data_start_row:
             continue
+        marker = cells.get(config_col, '').strip() if config_col else ''
+        if marker.startswith(('说明', '示例')):
+            continue
+        relevant_columns = [column_map.get(level, '') for level in levels]
+        relevant_columns += [data_items_col, data_level_col, sensitive_level_col, important_data_col]
+        if not any(cells.get(col, '').strip() for col in relevant_columns if col):
+            continue
         
         classification = {}
         
-        for level in levels:
+        for level_index, level in enumerate(levels):
             col = column_map.get(level, '')
-            classification[level] = cells.get(col, '').strip()
+            raw_value = cells.get(col, '').strip()
+            if raw_value:
+                last_level_values[level] = raw_value
+                for lower_level in levels[level_index + 1:]:
+                    last_level_values[lower_level] = ''
+            classification[level] = raw_value or last_level_values[level]
         
-        if not classification.get(levels[0]):
+        if not classification.get(levels[0]) or not classification.get(levels[-1]):
             continue
         
         if data_items_col:
@@ -184,6 +190,8 @@ def build_outline_text(classifications: list, levels: List[str], industry_name: 
                     
                     if match:
                         indent = '  ' * (level_idx + 1)
+                        path_parts = [item.get(level, '') for level in levels if item.get(level, '')]
+                        lines.append(f"{indent}分类ID：{generate_category_id(path_parts)}")
                         
                         if item.get('对应数据'):
                             data = item['对应数据']
@@ -229,9 +237,10 @@ def build_structured_data(classifications: list, levels: List[str]) -> dict:
         if not parts:
             continue
         
-        class_path = ' > '.join(parts)
+        class_path = normalize_class_path(parts)
         
         entry = {}
+        entry['分类ID'] = generate_category_id(parts)
         for level in levels:
             entry[level] = item.get(level, '')
         
@@ -245,6 +254,38 @@ def build_structured_data(classifications: list, levels: List[str]) -> dict:
             entry['重要数据'] = item['重要数据']
         
         structured_data[class_path] = entry
+
+    # 从大纲自动构建轻量标签画像，供候选重排使用。这一过程不调用模型。
+    term_documents = Counter()
+    category_terms = {}
+    for class_path, entry in structured_data.items():
+        terms = set(part.strip() for part in class_path.split(' > ') if len(part.strip()) >= 2)
+        terms.update(
+            value.strip() for value in re.split(r'[、,，;；/\n]+', entry.get('对应数据', ''))
+            if len(value.strip()) >= 2
+        )
+        category_terms[class_path] = terms
+        term_documents.update(terms)
+
+    total_categories = max(1, len(structured_data))
+    for class_path, entry in structured_data.items():
+        terms = category_terms[class_path]
+        distinctive = sorted(
+            terms,
+            key=lambda term: (term_documents[term] / total_categories, -len(term), term)
+        )
+        entry['检索画像'] = {
+            '核心术语': sorted(terms, key=lambda term: (-len(term), term)),
+            '区分术语': distinctive[:12],
+            '业务对象': [
+                value.strip() for value in re.split(r'[、,，;；/\n]+', entry.get('对应数据', ''))
+                if len(value.strip()) >= 2
+            ],
+        }
+
+    category_ids = [entry['分类ID'] for entry in structured_data.values()]
+    if len(category_ids) != len(set(category_ids)):
+        raise ValueError('分类ID发生冲突，请增加ID哈希长度')
     
     return structured_data
 

@@ -64,7 +64,7 @@ python3 classify.py extracted_texts/ \
 **方式1：修改配置文件**
 ```yaml
 # config.yaml
-api_url: "http://10.5.225.21:18089/v1/chat/completions"
+api_url: "http://127.0.0.1:8000/v1/chat/completions"
 api_key: "your-api-key"
 model: "secllm-v3.5-lite"  # 修改此处切换模型
 max_tokens: 4096

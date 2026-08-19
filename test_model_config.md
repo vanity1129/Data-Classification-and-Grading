@@ -43,8 +43,8 @@ python3 classify.py test_doc.txt \
 # 使用 Secllm 模型进行分类测试
 python3 classify.py test_doc.txt \
   --model secllm-v3.5-lite \
-  --api-url http://10.5.225.21:18089/v1/chat/completions \
-  --api-key "sk-AWpBSMUyNSx9yRcKUl6eVw" \
+  --api-url http://127.0.0.1:8000/v1/chat/completions \
+  --api-key "YOUR_API_KEY" \
   --max-tokens 4096 \
   --use-matching
 ```
@@ -97,14 +97,14 @@ python3 compare_optimization.py
 **检查服务器连接**：
 ```bash
 # 测试 Qwen 服务器
-curl http://10.24.12.131:8000/v1/chat/completions \
+curl http://127.0.0.1:8000/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{"model":"Qwen3.5-4B","messages":[{"role":"user","content":"你好"}],"max_tokens":512}'
 
 # 测试 Secllm 服务器
-curl http://10.5.225.21:18089/v1/chat/completions \
+curl http://127.0.0.1:8000/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer sk-AWpBSMUyNSx9yRcKUl6eVw" \
+  -H "Authorization: Bearer YOUR_API_KEY" \
   -d '{"model":"secllm-v3.5-lite","messages":[{"role":"user","content":"你好"}],"max_tokens":512}'
 ```
 
@@ -172,8 +172,8 @@ python3 classify.py test_doc.txt --model Qwen3.5-4B --max-tokens 512
 # 4. Secllm 模型测试（可选）
 python3 classify.py test_doc.txt \
   --model secllm-v3.5-lite \
-  --api-url http://10.5.225.21:18089/v1/chat/completions \
-  --api-key "sk-AWpBSMUyNSx9yRcKUl6eVw" \
+  --api-url http://127.0.0.1:8000/v1/chat/completions \
+  --api-key "YOUR_API_KEY" \
   --max-tokens 4096
 
 # 5. 查看结果
@@ -194,7 +194,7 @@ rm test_doc.txt
 测试人员: [姓名]
 
 模型1: Qwen3.5-4B
-- API URL: http://10.24.12.131:8000
+- API URL: http://127.0.0.1:8000
 - Max Tokens: 512
 - 测试状态: ✅/❌
 - Token 消耗: 
@@ -202,7 +202,7 @@ rm test_doc.txt
 - 分类准确率: 
 
 模型2: Secllm-v3.5-lite
-- API URL: http://10.5.225.21:18089
+- API URL: http://127.0.0.1:8000
 - Max Tokens: 4096
 - 测试状态: ✅/❌
 - Token 消耗: 
