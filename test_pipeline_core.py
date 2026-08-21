@@ -11,6 +11,7 @@ from outline_matcher import OutlineMatcher
 from parse_outline import generate_category_id, process_single_outline
 from pipeline_cache import prepare_documents, prepare_outline, write_run_manifest
 from text_processor import AdaptiveClassificationProcessor
+from utils import RESULTS_ROOT, resolve_results_output
 
 
 def test_stable_category_id():
@@ -192,6 +193,26 @@ def test_content_hash_cache_reuses_and_invalidates():
         assert manifest['document_summary']['cache_misses'] == 1
 
 
+def test_result_output_is_normalized_under_results():
+    assert resolve_results_output('demo') == RESULTS_ROOT / 'demo'
+    assert resolve_results_output('results/demo') == RESULTS_ROOT / 'demo'
+    assert resolve_results_output(None, '20260820_120000') == (
+        RESULTS_ROOT / 'run_20260820_120000'
+    )
+    try:
+        resolve_results_output('../outside')
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('父目录跳转必须被拒绝')
+    try:
+        resolve_results_output('/tmp/outside')
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('绝对输出路径必须被拒绝')
+
+
 if __name__ == '__main__':
     test_stable_category_id()
     test_old_outline_compatibility_and_resolution()
@@ -201,4 +222,5 @@ if __name__ == '__main__':
     test_prompt_is_concise_and_purpose_first()
     test_ground_truth_uses_outline_path_not_trailing_folders()
     test_content_hash_cache_reuses_and_invalidates()
+    test_result_output_is_normalized_under_results()
     print('核心流水线测试通过')

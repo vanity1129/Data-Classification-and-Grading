@@ -2,10 +2,36 @@
 import re
 import time
 from collections import Counter
+from pathlib import Path
 from typing import Dict, List, Tuple
 
 # 导入行业术语管理器
 from industry_terms_manager import extract_industry_terms
+
+
+RESULTS_ROOT = Path('results')
+
+
+def resolve_results_output(output: str = None, run_id: str = None) -> Path:
+    """将用户给出的结果名称统一解析到工程 results 目录。
+
+    相对路径 ``demo`` 和兼容写法 ``results/demo`` 均规范化为工程相对路径
+    ``results/demo``。不在配置、命令参数或结果中固化部署机器的绝对路径。
+    """
+    if not output:
+        suffix = run_id or time.strftime('%Y%m%d_%H%M%S')
+        return RESULTS_ROOT / f'run_{suffix}'
+
+    candidate = Path(output).expanduser()
+    if candidate.is_absolute():
+        raise ValueError('--output 只接受工程内相对路径，不支持绝对路径')
+
+    parts = list(candidate.parts)
+    if parts and parts[0] == 'results':
+        parts = parts[1:]
+    if not parts or any(part == '..' for part in parts):
+        raise ValueError('--output 必须是 results 目录下的有效相对路径')
+    return RESULTS_ROOT.joinpath(*parts)
 
 
 FINANCIAL_TERMS = {

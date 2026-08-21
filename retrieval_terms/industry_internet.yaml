@@ -1,0 +1,341 @@
+# 工业互联网行业候选检索知识草案（待人工审核）
+#
+# 用途：补充大纲自动画像，参与候选召回与重排；不改变分类大纲本身。
+# 当前程序直接读取：weights、rerank、generic_terms、synonyms、document_types、
+# category_rules 下的 positive_terms / negative_terms / document_types / distinction。
+# metadata、source_catalog 和 rule_notes 仅用于知识来源追溯与人工维护。
+
+schema_version: "1.0"
+metadata:
+  status: draft
+  industry: 工业互联网
+  outline_file: outline_document/outline_template_industry.xlsx
+  outline_sha256: a50412836261ed7024371236d07c49c73ccb495f2a628180e43d8b1b8aa52b92
+  generated_date: "2026-08-20"
+  coverage: "32/32 个末级分类路径"
+  review_required: true
+  notes:
+    - 本文件依据现行大纲逐项编制，不替代大纲及法律法规。
+    - 正向词表示文档核心主题证据，不应因正文偶然出现单个词而直接判类。
+    - 排除词仅用于候选降权；最终类别仍由部署模型结合完整语义判断。
+
+source_catalog:
+  S1:
+    title: 工业数据分类分级指南（试行）
+    issuer: 工业和信息化部
+    url: https://www.miit.gov.cn/jgsj/xxjsfzs/wjfb/art/2020/art_4a24ace1dd824fe8b4b449c4aad9338a.html
+    usage: 研发、生产、经营服务、企业管理及平台数据域术语
+  S2:
+    title: 数据安全技术 数据分类分级规则（GB/T 43697-2024）
+    issuer: 国家市场监督管理总局、国家标准化管理委员会
+    url: https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=F0C385EDC38CBF277AEC021F23126ADE
+    usage: 分类分级总体原则与规则依据
+  S3:
+    title: 工业和信息化领域数据安全管理办法（试行）
+    issuer: 工业和信息化部
+    url: https://www.miit.gov.cn/gyhxxhb/jgsj/wlaqglj/sjaq/art/2022/art_8aefad495b3940f8a3236eef1d83096c.html
+    usage: 研发、生产运行、管理、运维、业务服务等业务域边界
+  S4:
+    title: 工业数据分类分级指南（SJ/T 12043-2025）
+    issuer: 工业和信息化部
+    url: https://std.samr.gov.cn/hb/search/stdHBDetailed?id=53F41DDFDC493089E06397BE0A0A51F6
+    usage: 现行行业标准信息核验；未据不可访问正文扩写术语
+  S5:
+    title: 信息安全技术 个人信息安全规范（GB/T 35273-2020）
+    issuer: 国家市场监督管理总局、国家标准化管理委员会
+    url: https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=4568F276E0F8346EB0FBA097AA0CE05E
+    usage: 个人基本资料、身份信息及网络标识边界
+  S6:
+    title: 个人信息保护相关问答
+    issuer: 国家互联网信息办公室
+    url: https://www.cac.gov.cn/2026-01/09/c_1769688003183197.htm
+    usage: 网络标识、鉴权凭据、身份证件等个人信息术语核验
+
+weights:
+  filename: 3.0
+  title: 3.2
+  headings: 2.0
+  table_fields: 1.8
+  body: 1.0
+  ending: 0.6
+
+rerank:
+  enabled: true
+  pool_size: 100
+  base_score_weight: 40.0
+  exact_term_weight: 1.0
+  distinctive_term_bonus: 2.5
+  multi_region_bonus: 2.0
+  negative_term_penalty: 7.0
+  minimum_candidates: 8
+  relative_score_floor: 0.0
+
+generic_terms:
+  - 数据
+  - 信息
+  - 管理
+  - 系统
+  - 相关
+  - 业务
+  - 工业
+  - 生产
+  - 企业
+  - 平台
+  - 项目
+  - 报告
+  - 分析
+  - 方案
+  - 技术
+  - 建设
+  - 应用
+  - 服务
+  - 互联网
+  - 智能
+  - 数字化
+
+synonyms:
+  销售订单: [客户订单, 订单明细, 销售合同, 订货需求, 购买需求]
+  售后服务: [客户服务, 维修服务, 保修服务, 技术支持, 服务工单]
+  物流: [运输, 配送, 货运, 快递, 承运, 干线运输]
+  供应链: [采购, 供应商, 供方, 物料价格, 采购订单, 中标成交]
+  生产计划: [排产, 排程, 排班, 生产任务, 计划管理, 工单计划]
+  生产统计: [产量统计, 产能分析, 进度对比, 批次统计, 成本分析]
+  质量管理: [品质管理, 质检, 质量检验, 自检, 互检, 不合格品]
+  仓储: [库存, 入库, 出库, 库存台账, 物料台账, 库位]
+  工艺参数: [工艺规程, 工艺路线, 加工参数, 作业参数, 工序参数]
+  工况状态: [运行状态, 实时状态, 状态监测, 转速, 压力, 温度, 料位]
+  生产控制: [PLC, DCS, SCADA, 控制指令, 控制变量, 设定值]
+  知识模型: [知识库, 模型库, 工业机理模型, 工业知识, 技术规范, 标准化数据]
+  研发设计: [设计图纸, CAD图纸, 产品模型, 三维模型, BOM设计]
+  代理商: [经销商, 渠道商, 分销商, 代理厂家]
+  资产: [固定资产, 国有资产, 净资产, 资产总额, 资产清单]
+  资产运维: [设备运维, 维保, 维护, 检修, 巡检, 故障处置]
+  业务知识库: [作业指导书, 操作规范, 工作指引, 业务手册, 标准话术]
+  身份证件: [身份证, 护照, 驾驶证, 社保卡, 居住证, 工作证]
+  网络标识: [用户账号, 登录账号, IP地址, 数字证书, 网络账号]
+  鉴权凭据: [登录密码, 口令, 密保问题, 验证码, 认证凭证]
+
+# 文档类型只根据文件名或标题识别，名称必须与 category_rules 中引用完全一致。
+document_types:
+  营销解决方案: [解决方案, 产品介绍, 产品手册, 应用案例, 推荐指南]
+  行业市场研究: [行业报告, 产业报告, 市场份额, 发展趋势, 投资分析]
+  组织名录: [代理商名录, 经销商名录, 客户名录, 企业名录, 联系方式]
+  采购交易: [采购公告, 招标文件, 中标公告, 成交明细, 报价单]
+  售后服务材料: [售后服务, 维修服务, 服务合同, 维保合同, 服务工单]
+  运维记录: [运维记录, 维保记录, 检修记录, 巡检记录, 故障记录]
+  制度指南: [管理制度, 作业指导书, 操作规程, 工作手册, 工作指引]
+  技术知识文档: [技术白皮书, 技术论文, 知识点, 参考框架, 技术规范]
+  研发设计产物: [设计图纸, 设计文档, CAD, 三维模型, 产品模型]
+  生产计划表: [生产计划, 排产表, 排程表, 排班表, 生产任务单]
+  生产统计报告: [生产统计, 月度总结, 产能分析, 进度分析, 成本分析]
+  质量材料: [质量报告, 品质报告, 检验记录, 不合格品, 质量制度]
+  仓储台账: [库存表, 入库单, 出库单, 仓储台账, 物料台账]
+  身份资料: [员工信息表, 个人信息表, 身份证件, 账号清单]
+
+category_rules:
+  "生产相关 > 供销数据 > 销售数据":
+    positive_terms: [销售订单, 客户订单, 订单数量, 销售统计, 销售额, 购买需求, 订货需求]
+    negative_terms: [售后服务, 行业市场份额, 营销方案, 生产排产, 采购订单]
+    distinction: "记录企业实际订单、销售统计或客户购买需求；行业市场报告、营销材料和售后服务不属于本类。"
+    rule_notes: {source_refs: [S1], review: pending}
+
+  "经营管理 > 员工信息 > 员工信息":
+    positive_terms: [员工信息, 人员信息, 职工信息, 员工档案, 人员名册]
+    negative_terms: [客户信息, 代理商信息, 个人客户, 组织机构]
+    document_types: [身份资料]
+    distinction: "以企业员工或职工个人信息集合为核心；客户、代理商和机构信息不属于本类。"
+    rule_notes: {source_refs: [S1, S5], review: pending, warning: "与‘一般员工信息’边界须结合原始大纲制定者口径复核"}
+
+  "经营管理 > 员工信息 > 一般员工信息":
+    positive_terms: [员工姓名, 工号, 部门, 岗位, 职务, 入职日期, 联系方式]
+    negative_terms: [密码, 身份证号码, 银行账户, 生物识别, 客户资料]
+    document_types: [身份资料]
+    distinction: "侧重员工日常任职和联系等一般属性，不以密码、证件号码等敏感身份或鉴权信息为核心。"
+    rule_notes: {source_refs: [S1, S5], review: pending}
+
+  "经营管理 > 机构信息 > 非公开机构信息":
+    positive_terms: [内部组织架构, 机构职责, 部门职责, 机构分类, 管理层级, 内设机构]
+    negative_terms: [企业名称, 统一社会信用代码, 代理商名录, 公开地址, 产品方案]
+    distinction: "描述机构内部组织结构、职责和管理层级；公开登记属性或外部组织名录不属于本类。"
+    rule_notes: {source_refs: [S1], review: pending}
+
+  "经营管理 > 机构信息 > 基本机构信息":
+    positive_terms: [机构名称, 机构地址, 机构编号, 机构证件, 统一社会信用代码, 注册地址]
+    negative_terms: [组织架构, 部门职责, 代理商推荐, 产品价格, 解决方案]
+    distinction: "描述本机构名称、地址、编号及证件等基本登记属性，不描述内部职责层级。"
+    rule_notes: {source_refs: [S1], review: pending}
+
+  "经营管理 > 业务运营 > 业务知识库":
+    positive_terms: [销售指导书, 作业指导书, 业务手册, 标准话术, 操作规范, 工作指引]
+    negative_terms: [实际销售订单, 销售统计, 产品解决方案, 生产工艺参数]
+    document_types: [制度指南]
+    distinction: "可复用的业务操作知识、流程、规范或话术；实际交易数据及生产技术知识不属于本类。"
+    rule_notes: {source_refs: [S1], review: pending}
+
+  "经营管理 > 业务运营 > 信息系统开发测试数据":
+    positive_terms: [测试账号, 测试数据, 系统权限, 角色权限, 系统配置, 测试环境, 接口测试]
+    negative_terms: [生产控制指令, 用户真实密码, 个人数字证书, 设备运行状态]
+    distinction: "用于信息系统开发、配置和测试的权限、角色、配置或样例数据；真实鉴权凭据另行分类。"
+    rule_notes: {source_refs: [S1, S3], review: pending}
+
+  "经营管理 > 业务运营 > 业务合作数据":
+    positive_terms: [合作协议, 战略合作, 合作伙伴, 联合项目, 商务合作, 合作条款]
+    negative_terms: [代理商基本信息, 采购订单, 资产清单, 产品介绍]
+    distinction: "描述主体间合作关系、事项和约定；单纯组织简介、采购交易或资产信息不属于本类。"
+    rule_notes: {source_refs: [S1], review: pending}
+
+  "经营管理 > 业务运营 > 资产信息":
+    positive_terms: [资产总额, 固定资产, 净资产, 资产清单, 资产权属, 资产估值, 资产状况]
+    negative_terms: [维修工单, 维保记录, 巡检记录, 故障处置, 合作协议]
+    distinction: "描述资产本体、规模、价值、权属或现状；资产维护过程和故障记录属于资产运维。"
+    rule_notes: {source_refs: [S1, S3], review: pending}
+
+  "经营管理 > 业务运营 > 资产运维数据":
+    positive_terms: [设备台账, 运维记录, 维保记录, 检修记录, 巡检记录, 故障工单, 备件更换]
+    negative_terms: [资产总额, 净资产, 服务报价, 服务合同条款, 售后承诺]
+    document_types: [运维记录]
+    distinction: "记录资产投入使用后的检查、维护、维修和故障处置事实；仅约定服务范围的合同不等于运维记录。"
+    rule_notes: {source_refs: [S1, S3], review: pending}
+
+  "经营管理 > 业务运营 > 营销数据":
+    positive_terms: [产品介绍, 解决方案, 公开价格, 应用案例, 产品优势, 市场推广, 推荐指南]
+    negative_terms: [代理商联系方式清单, 实际销售订单, 销售指导书, 生产实时参数, 采购成交明细]
+    document_types: [营销解决方案, 行业市场研究]
+    distinction: "以对外推广产品、解决方案、案例、公开价格或市场研究为核心；组织名录和内部实际交易数据不属于本类。"
+    rule_notes: {source_refs: [S1], review: pending}
+
+  "生产相关 > 服务数据 > 销售数据":
+    positive_terms: [售后服务, 客户服务, 维修服务, 保修服务, 技术支持, 服务工单, 服务合同]
+    negative_terms: [产品销售订单, 市场份额, 投资分析, 设备内部运维记录]
+    document_types: [售后服务材料]
+    distinction: "大纲虽命名‘销售数据’，其对应数据明确为售后服务；应按服务对象、服务合同或服务工单识别。"
+    rule_notes: {source_refs: [S1], review: pending, warning: "标签名称与定义不一致，建议未来修订大纲"}
+
+  "生产相关 > 供销数据 > 供应链数据":
+    positive_terms: [采购订单, 供应商, 供方, 物料价格, 采购价格, 中标明细, 成交明细]
+    negative_terms: [物流运行, 运输量, 配送时效, 产品营销方案, 实际生产工艺]
+    document_types: [采购交易]
+    distinction: "以采购、供应商、物料价格和交易协同为核心；物流运输运行及营销方案不属于本类。"
+    rule_notes: {source_refs: [S1], review: pending}
+
+  "生产相关 > 供销数据 > 物流数据":
+    positive_terms: [物流运行, 运输, 配送, 货运, 快递业务量, 承运, 物流时效, 运输路线]
+    negative_terms: [供应商名称, 采购订单, 物料采购价, 库存余额, 产品销售额]
+    distinction: "以货物运输、配送、承运和社会物流运行为核心；采购协同和企业内部库存不属于本类。"
+    rule_notes: {source_refs: [S1], review: pending}
+
+  "生产相关 > 生产管理数据 > 其他的生产系统日志":
+    positive_terms: [生产系统日志, 操作日志, 成品标识解析, 标识编码, 车间环境, 环境监测, 系统事件]
+    negative_terms: [设备控制指令, 工艺参数表, 生产预警, 用户登录密码]
+    distinction: "兜底记录生产系统事件、成品标识解析或车间环境信息；明确的控制、工艺和预警数据优先归其专类。"
+    rule_notes: {source_refs: [S1], review: pending}
+
+  "生产相关 > 生产管理数据 > 生产预警信息":
+    positive_terms: [生产预警, 异常告警, 超限报警, 风险预警, 报警时间, 告警级别]
+    negative_terms: [正常运行状态, 质量检验结果, 一般系统日志, 市场风险分析]
+    distinction: "以生产过程异常、超限或风险告警事件为核心，而非一般状态监测或行业风险分析。"
+    rule_notes: {source_refs: [S1], review: pending}
+
+  "生产相关 > 生产管理数据 > 生产统计与分析数据":
+    positive_terms: [产量统计, 批次统计, 返修统计, 成本分析, 进度对比, 产能分析, 生产效率]
+    negative_terms: [未来排产计划, 销售统计, 市场份额, 单次质检记录]
+    document_types: [生产统计报告]
+    distinction: "汇总分析已经发生的生产数量、效率、成本、进度或返修情况；未来计划安排不属于本类。"
+    rule_notes: {source_refs: [S1], review: pending}
+
+  "生产相关 > 生产管理数据 > 质量管理数据":
+    positive_terms: [质量管理, 品质管理, 质量检验, 质检结果, 自检, 互检, 不合格品, 返工判定]
+    negative_terms: [工艺路线设计, 设备温度, 生产排产, 产品宣传]
+    document_types: [质量材料]
+    distinction: "以质量标准、检验、判定和不合格处置为核心；工艺过程说明仅作质量背景时不归工艺参数。"
+    rule_notes: {source_refs: [S1], review: pending}
+
+  "生产相关 > 生产管理数据 > 生产计划数据":
+    positive_terms: [生产计划, 排产, 排程, 排班, 计划产量, 生产任务, 开工日期, 完工日期]
+    negative_terms: [销售订单统计, 已完成产量分析, 市场销售额, 采购价格]
+    document_types: [生产计划表]
+    distinction: "面向未来的生产任务、时间、人员和产能安排；订单可作为排产依据，但文档核心须为生产计划。"
+    rule_notes: {source_refs: [S1], review: pending}
+
+  "生产相关 > 生产管理数据 > 仓储数据":
+    positive_terms: [入库, 出库, 库存数量, 库存余额, 库位, 物料台账, 成品库存, 半成品库存]
+    negative_terms: [运输路线, 快递业务量, 供应商报价, 生产工序]
+    document_types: [仓储台账]
+    distinction: "以库内物料、半成品、成品的入出库和存量为核心；在途运输属于物流，采购价格属于供应链。"
+    rule_notes: {source_refs: [S1], review: pending}
+
+  "生产相关 > 生产数据 > 生产工艺参数":
+    positive_terms: [生产工艺, 生产工序, 工艺参数, 工艺路线, 加工说明, 上下料, 备料, 途程, 原材料用量]
+    negative_terms: [质量管理制度, 技术科普, 产品设计图纸, 设备实时温度, PLC控制指令]
+    distinction: "描述具体产品如何加工及各工序参数、用料和操作要求；通用技术知识、实时工况和控制指令另行分类。"
+    rule_notes: {source_refs: [S1], review: pending}
+
+  "生产相关 > 生产数据 > 生产工况状态":
+    positive_terms: [设备转速, 设备压力, 设备温度, 设备料位, 运行状态, 实时监测, 工况曲线]
+    negative_terms: [温度设定值, 控制指令, 工艺标准, 设备维修记录, 环境温度]
+    distinction: "反映设备当前或历史运行状态测量值；控制设定与指令属于生产控制，工艺要求值属于工艺参数。"
+    rule_notes: {source_refs: [S1], review: pending}
+
+  "生产相关 > 生产数据 > 生产控制信息":
+    positive_terms: [PLC控制, DCS控制, SCADA控制, 控制指令, 控制变量, 设定值, 启停命令]
+    negative_terms: [行业市场份额, 设备状态报告, 技术介绍, 软件产品设计]
+    distinction: "以直接影响生产设备或过程的控制逻辑、指令和设定值为核心；仅介绍控制系统产品不属于本类。"
+    rule_notes: {source_refs: [S1], review: pending}
+
+  "生产相关 > 研发数据 > 生产相关知识库模型库数据":
+    positive_terms: [工业生产知识, 工业生产经验, 工业机理模型, 算法模型, 模型库, 知识库, 技术规范, 标准化数据]
+    negative_terms: [实际产品图纸, CAD文件, 具体订单, 实时生产参数, 产品营销案例]
+    document_types: [技术知识文档]
+    distinction: "可复用的生产知识、经验、算法或机理模型；具体产品设计产物归研发设计，实际过程记录归生产数据。"
+    rule_notes: {source_refs: [S1], review: pending}
+
+  "生产相关 > 研发数据 > 研发设计数据":
+    positive_terms: [设计图纸, CAD图纸, 产品模型, 三维模型, 设计文档, 产品结构, BOM设计, 研发设计]
+    negative_terms: [通用知识点, 行业标准解读, 生产实时控制, 市场研究报告]
+    document_types: [研发设计产物]
+    distinction: "以具体产品或系统的设计图纸、结构、模型等研发产物为核心；通用技术知识和标准归知识模型类。"
+    rule_notes: {source_refs: [S1], review: pending}
+
+  "用户相关 > 组织 > 组织基本信息":
+    positive_terms: [代理商名称, 经销商名称, 客户名称, 企业简介, 企业地址, 联系电话, 联系人, 统一社会信用代码]
+    negative_terms: [产品方案详情, 公开价格, 市场趋势, 合作条款, 内部组织架构]
+    document_types: [组织名录]
+    distinction: "以客户、代理商、经销商等外部组织主体的名称、地址和联系方式为核心；产品推广内容不改变主体名录属性。"
+    rule_notes: {source_refs: [S1], review: pending, warning: "大纲‘经商商’疑为‘经销商’笔误"}
+
+  "用户相关 > 个人 > 网络身份鉴权信息":
+    positive_terms: [登录密码, 口令, 密保问题, 密保答案, 验证码, 认证凭证, 私钥]
+    negative_terms: [用户账号, IP地址, 数字证书编号, 姓名, 身份证]
+    distinction: "用于证明身份或完成登录认证的秘密凭据；账号、IP等可识别网络主体但不承担秘密验证功能的归网络标识。"
+    rule_notes: {source_refs: [S5, S6], review: pending}
+
+  "用户相关 > 个人 > 网络身份标识信息":
+    positive_terms: [IP地址, 用户账号, 登录账号, 个人数字证书, 证书编号, 网络标识, 用户ID]
+    negative_terms: [登录密码, 密保答案, 身份证号码, 企业统一社会信用代码]
+    distinction: "用于在网络环境中指向或标识个人主体；秘密密码、验证码等认证凭据归网络身份鉴权信息。"
+    rule_notes: {source_refs: [S5, S6], review: pending}
+
+  "用户相关 > 个人 > 个人身份信息":
+    positive_terms: [身份证, 身份证号码, 护照, 驾驶证, 社保卡, 居住证, 军官证, 工作证, 出入证]
+    negative_terms: [姓名, 性别, 电话号码, 电子邮箱, 企业证件]
+    document_types: [身份资料]
+    distinction: "以法定或组织签发的个人身份证件及号码为核心；姓名、联系方式等一般资料归个人基本资料。"
+    rule_notes: {source_refs: [S5, S6], review: pending}
+
+  "用户相关 > 个人 > 个人基本资料":
+    positive_terms: [个人姓名, 国籍, 性别, 民族, 家庭关系, 出生日期, 生日, 住址, 个人电话, 电子邮箱]
+    negative_terms: [身份证号码, 护照号码, 登录密码, 企业地址, 代理商电话]
+    distinction: "描述自然人的一般人口统计、联系和家庭属性；证件号码、鉴权凭据及组织联系方式另行分类。"
+    rule_notes: {source_refs: [S5, S6], review: pending}
+
+  "经营管理 > 业务运营 > 业务计划":
+    positive_terms: [营销计划, 市场推广计划, 年度营销目标, 渠道计划, 活动计划, 营销预算]
+    negative_terms: [实际销售统计, 产品宣传册, 生产计划, 行业发展预测]
+    distinction: "以企业未来营销目标、行动、渠道和预算安排为核心；已发生销售、产品宣传和生产排程不属于本类。"
+    rule_notes: {source_refs: [S1], review: pending}
+
+  "用户相关 > 组织 > 组织身份鉴权信息":
+    positive_terms: [机构账号, 企业账号, 组织数字证书, 法人证书, 机构认证凭证, 企业登录凭证]
+    negative_terms: [企业名称, 企业地址, 统一社会信用代码, 个人账号, 个人密码]
+    distinction: "用于组织主体网络认证的机构账号、证书或凭据；组织公开登记信息及个人鉴权信息不属于本类。"
+    rule_notes: {source_refs: [S5, S6], review: pending, warning: "原大纲仅写‘基本信息’，语义不足，本规则为基于标签名的待确认推断"}

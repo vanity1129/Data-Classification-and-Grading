@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from pipeline_cache import prepare_documents, prepare_outline, write_run_manifest
+from utils import resolve_results_output
 
 
 PROJECT_DIR = Path(__file__).parent
@@ -22,14 +23,14 @@ def main():
     parser = argparse.ArgumentParser(description='数据分类分级完整流水线')
     parser.add_argument('--outline', required=True, help='用户提供的行业分类分级大纲xlsx')
     parser.add_argument('--input', required=True, help='待分类文件或目录')
-    parser.add_argument('--output', help='分类结果目录；默认按时间创建新目录')
+    parser.add_argument('--output', help='results 下的输出目录名；默认按时间创建')
     parser.add_argument('--work-dir', help='中间文件目录；默认按时间创建新目录')
     parser.add_argument('--cache-dir', default='pipeline_cache',
                         help='大纲解析和文本提取缓存目录（默认：pipeline_cache）')
     parser.add_argument('--no-cache', action='store_true',
                         help='忽略已有缓存，强制重新解析和提取并刷新缓存')
     parser.add_argument('--config', default='config.yaml', help='唯一模型配置文件')
-    parser.add_argument('--retrieval-config', default='retrieval_terms.yaml',
+    parser.add_argument('--retrieval-config', default='retrieval_terms/default.yaml',
                         help='候选检索和重排配置')
     parser.add_argument('--method', choices=['adaptive', 'truncate', 'key-extraction', 'segmented'],
                         default='adaptive')
@@ -54,12 +55,18 @@ def main():
 
     run_id = datetime.now().strftime('%Y%m%d_%H%M%S')
     work_dir = Path(args.work_dir or f'pipeline_work/run_{run_id}')
-    output_dir = Path(args.output or f'results/run_{run_id}')
+    try:
+        output_dir = resolve_results_output(args.output, run_id)
+    except ValueError as exc:
+        parser.error(str(exc))
     cache_dir = Path(args.cache_dir)
     parsed_dir = work_dir / 'parsed_outline'
     extracted_dir = work_dir / 'extracted_text'
     parsed_dir.mkdir(parents=True, exist_ok=True)
     extracted_dir.mkdir(parents=True, exist_ok=True)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    print(f'\n分类结果输出目录: {output_dir.resolve()}')
 
     print("\n准备行业大纲")
     outline_cache = prepare_outline(

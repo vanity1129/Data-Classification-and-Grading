@@ -1,0 +1,162 @@
+# retrieval_terms/template.yaml 通用模板
+#
+# 使用流程：
+# 1. 将用户大纲、用户能够提供的标准/指南/咨询报告等材料交给在线大模型。
+# 2. 要求模型严格按照本模板补充“知识内容字段”，不要修改分类路径或调参字段。
+# 3. 人工核对 category_rules 中的路径是否与解析后大纲完全一致，并审核来源和边界。
+# 4. 删除示例规则，补全实际末级类别后，另存到 retrieval_terms/行业名称.yaml。
+#
+# 即使没有任何辅助材料，也可以仅依据大纲的“对应数据”字段生成保守规则。
+# 不确定的内容宁可留空并标记 needs_review，也不要由模型臆造。
+
+schema_version: "1.0"
+
+# 生成和审核信息。当前检索器会安全忽略本节，但建议保留，便于追溯。
+metadata:
+  industry: "待填写行业名称"
+  outline_name: "待填写大纲名称"
+  outline_sha256: "由程序填写或留空"
+  generated_by: "在线大模型名称及版本"
+  generated_at: "YYYY-MM-DD"
+  reviewed_by: ""
+  reviewed_at: ""
+
+  # 可以为空。priority 只能使用 standard、guide、consulting、other。
+  source_documents: []
+    # - name: "材料名称"
+    #   version: "版本号或发布日期"
+    #   publisher: "发布机构"
+    #   priority: "standard"
+    #   relevant_chapters: ["第3章", "第5.2节"]
+    #   notes: "该材料主要补充哪些类别或边界"
+
+  # 说明参考材料覆盖情况，防止将局部材料误认为完整行业标准。
+  coverage:
+    level: "outline_only"  # outline_only / partial / broad
+    covered_categories: []
+    uncovered_categories: []
+    limitations: "当前仅依据用户实际提供的材料生成，未覆盖部分保持保守规则。"
+
+# 这些属于系统调参字段，建议使用默认值，不交给在线大模型自由修改。
+weights:
+  filename: 2.5
+  title: 3.0
+  headings: 1.8
+  table_fields: 1.5
+  body: 1.0
+  ending: 0.6
+
+rerank:
+  enabled: true
+  pool_size: 100
+  base_score_weight: 40.0
+  exact_term_weight: 1.0
+  distinctive_term_bonus: 2.0
+  multi_region_bonus: 2.0
+  negative_term_penalty: 7.0
+  minimum_candidates: 5
+  relative_score_floor: 0.0
+
+# 所有类别中都高频出现、区分能力较弱的词。只降权，不表示从原文删除。
+generic_terms:
+  - 数据
+  - 信息
+  - 管理
+  - 系统
+  - 相关
+  - 业务
+  - 行业
+  - 企业
+  - 平台
+  - 项目
+  - 报告
+  - 分析
+  - 方案
+  - 技术
+
+# 全行业通用同义词。键是规范词，值是文档中可能出现的等价或近义表达。
+# 只添加语义基本一致的表达，不要把上下位概念或相关词强行设为同义词。
+synonyms: {}
+  # 规范词: [同义词1, 同义词2]
+  # 资产运维: [维保, 维护, 检修, 巡检]
+
+# 文档类型词典。当前程序主要在文件名和标题中检测这些指示词。
+# 类型名称可自定义，但 category_rules.document_types 必须引用这里存在的名称。
+document_types:
+  解决方案: [解决方案, 方案介绍, 总体方案, 方案架构]
+  应用案例: [应用案例, 成功案例, 项目案例, 实施效果]
+  制度规范: [制度, 规范, 指南, 指引, 作业指导书, 操作手册]
+  行业研究: [行业报告, 研究报告, 发展趋势, 市场份额, 产业报告]
+  采购交易: [采购, 招标, 投标, 中标, 成交, 报价]
+  合同协议: [合同, 协议, 委托书]
+  统计报表: [统计表, 月报, 年报, 工作总结, 分析报表]
+  组织名录: [单位名录, 企业名录, 客户名单, 会员信息]
+
+# 每一个键必须是结构化大纲中真实存在的完整末级路径，且字符完全一致。
+# 建议为每个末级类别都生成规则；材料不足时可只填写 definition、distinction，
+# 并将 needs_review 设为 true。
+category_rules:
+  "示例一级类别 > 示例二级类别 > 示例末级类别":
+    # 对“对应数据”的简洁释义，不得扩大正式大纲范围。
+    definition: "该类别实际承载的数据对象和业务含义。"
+
+    # 适用条件和排除条件供人工审查及未来提示词增强使用。
+    # 当前版本检索器不会直接按这两个字段计分。
+    inclusion_criteria:
+      - "什么情况下应归入该类别"
+    exclusion_criteria:
+      - "什么情况下不应归入该类别"
+
+    # 当前检索与重排直接使用的正向词。优先选择具体业务对象、字段名和稳定术语。
+    positive_terms:
+      - 示例核心术语
+      - 示例字段名称
+
+    # 当前重排直接使用的降权词。仅填写明确指向相邻类别的表达，避免通用词。
+    negative_terms:
+      - 示例冲突术语
+
+    # 必须引用上方 document_types 中已定义的类型名称。
+    document_types:
+      - 示例文档类型
+
+    # 当前程序会把该字段作为候选类别的“区分要点”提供给分类模型。
+    # 应用一句话说明它与最容易混淆类别的核心边界，建议不超过120个汉字。
+    distinction: "描述文档本身是什么数据，不要仅根据文档提到的业务场景分类。"
+
+    # 以下字段用于知识审计和后续提示词扩展，当前检索器不会直接计分。
+    required_evidence:
+      any:
+        - "至少应出现的一类结构、字段或语义证据"
+      all: []
+
+    positive_examples: []
+      # - title: "正例名称"
+      #   reason: "为什么属于本类别"
+
+    negative_examples: []
+      # - title: "反例名称"
+      #   target_category: "正确的完整末级分类路径"
+      #   reason: "为什么不属于本类别"
+
+    source_refs: []
+      # - document: "来源材料名称"
+      #   chapter: "章节或页码"
+      #   summary: "仅做归纳，不复制大段原文"
+
+    # 当材料不足、来源冲突或模型无法确认边界时设为 true，并填写原因。
+    needs_review: true
+    review_notes: "示例规则必须删除，并替换为实际大纲类别。"
+
+# 生成质量约束，供人工和生成模型阅读；当前程序会安全忽略本节。
+generation_constraints:
+  category_path_must_match_outline: true
+  allow_new_categories: false
+  max_positive_terms_per_category: 30
+  max_negative_terms_per_category: 20
+  max_distinction_chars: 120
+  max_positive_examples_per_category: 5
+  max_negative_examples_per_category: 5
+  negative_terms_are_soft_penalties: true
+  preserve_source_traceability: true
+  prohibit_unverified_claims: true

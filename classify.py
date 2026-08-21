@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
@@ -13,7 +14,7 @@ from text_processor import (
     SegmentedProcessor, TruncateProcessor,
 )
 from outline_matcher import OutlineMatcher
-from utils import PerformanceTracker
+from utils import PerformanceTracker, resolve_results_output
 from config_loader import load_config
 
 
@@ -336,8 +337,8 @@ def main():
     
     parser.add_argument('--outline', default='outline.txt',
                        help='大纲文件路径（默认：outline.txt）')
-    parser.add_argument('--output', default='results',
-                       help='输出目录路径（默认：results）')
+    parser.add_argument('--output',
+                       help='results 下的输出目录名；默认按时间创建')
     
     parser.add_argument('--method',
                        choices=['adaptive', 'truncate', 'key-extraction', 'segmented'],
@@ -382,10 +383,17 @@ def main():
     parser.add_argument('--outline-json',
                        default='outline_structured.json',
                        help='结构化大纲JSON文件路径（默认：outline_structured.json）')
-    parser.add_argument('--retrieval-config', default='retrieval_terms.yaml',
+    parser.add_argument('--retrieval-config', default='retrieval_terms/default.yaml',
                        help='检索权重、同义词和类别区分规则配置')
     
     args = parser.parse_args()
+    try:
+        output_dir = resolve_results_output(args.output)
+    except ValueError as exc:
+        parser.error(str(exc))
+    output_dir.mkdir(parents=True, exist_ok=True)
+    args.output = str(output_dir)
+    wall_start = time.perf_counter()
     
     # 加载配置
     config = load_config(args.config)
@@ -404,7 +412,7 @@ def main():
     print(f"智能匹配: {'启用' if args.use_matching else '禁用'}")
     print(f"大纲: {args.outline}")
     print(f"输入: {args.input}")
-    print(f"输出: {args.output}")
+    print(f"输出: {output_dir.resolve()}")
     
     if args.method == 'adaptive':
         print(f"最大字符: {args.max_chars}")
@@ -505,12 +513,17 @@ def main():
     print(f"处理完成！成功: {success_count}/{len(results)}")
     
     if results:
-        total_time = sum(r.get('performance', {}).get('processing_time', 0) for r in results)
+        wall_time = time.perf_counter() - wall_start
+        cumulative_time = sum(r.get('performance', {}).get('processing_time', 0) for r in results)
         total_tokens = sum(r.get('performance', {}).get('total_tokens', 0) for r in results)
         total_calls = sum(r.get('performance', {}).get('api_calls', 0) for r in results)
-        print(f"总时间: {total_time:.1f}秒")
+        average_time = cumulative_time / len(results)
+        print(f"实际总耗时: {wall_time:.1f}秒")
+        print(f"文档累计处理耗时: {cumulative_time:.1f}秒")
+        print(f"平均单文档耗时: {average_time:.1f}秒")
         print(f"API调用: {total_calls}次")
         print(f"总Token: {total_tokens}")
+    print(f"完整输出路径: {output_dir.resolve()}")
     
     print("=" * 80)
 

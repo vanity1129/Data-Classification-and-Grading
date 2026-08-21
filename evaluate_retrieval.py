@@ -58,7 +58,7 @@ def main():
     parser = argparse.ArgumentParser(description='离线候选检索评估')
     parser.add_argument('--input', required=True, help='提取后的文本目录')
     parser.add_argument('--outline-json', required=True)
-    parser.add_argument('--retrieval-config', default='retrieval_terms.yaml')
+    parser.add_argument('--retrieval-config', default='retrieval_terms/default.yaml')
     parser.add_argument('--base-dir', default='.')
     parser.add_argument('--top-k', type=int, default=20)
     parser.add_argument('--max-chars', type=int, default=15000)
